@@ -1510,6 +1510,11 @@ button {
    站点骨架
    ========================================================= */
 
+/* hidden 属性必须压得住 display（.btn-paper / .field-row 都设了 display） */
+[hidden] {
+  display: none !important;
+}
+
 .shell {
   position: relative;
   z-index: 1;
@@ -2096,7 +2101,7 @@ body.timer-open .shell {
 
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(186px, 1fr));
   gap: clamp(10px, 1.2vw, 14px);
   margin-bottom: clamp(14px, 1.6vw, 18px);
 }
@@ -2593,6 +2598,69 @@ select.input {
    辩题
    ========================================================= */
 
+/* =========================================================
+   辩题（按类别分组）
+   ========================================================= */
+
+.topic-group {
+  margin-bottom: clamp(20px, 2.4vw, 30px);
+  scroll-margin-top: 92px;
+  border-radius: var(--radius);
+  transition: background 0.4s, box-shadow 0.4s;
+}
+
+.topic-group:last-child {
+  margin-bottom: 0;
+}
+
+.topic-group.is-flash {
+  background: rgba(246, 227, 196, 0.4);
+  box-shadow: 0 0 0 3px rgba(176, 118, 28, 0.18);
+}
+
+.topic-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0 4px 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.topic-group-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.tg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  align-self: center;
+  flex: 0 0 auto;
+}
+
+.tg-dot.c-policy { background: #2a7ba1; }
+.tg-dot.c-value { background: var(--pos); }
+.tg-dot.c-weird { background: #844aa4; }
+
+.tg-count {
+  color: var(--dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-desc {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
 .topic-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
@@ -2983,6 +3051,11 @@ select.input {
   margin-bottom: 12px;
 }
 
+/* 录赛果表单里的小标题之间留出呼吸 */
+.result-layout .panel-head:not(:first-child) {
+  margin-top: 20px;
+}
+
 .seg {
   padding: 6px 14px;
   border: 0;
@@ -3120,22 +3193,95 @@ select.input {
 
 /* ---------------- 结算预览 ---------------- */
 
-.preview-empty {
-  padding: 34px 16px;
-  text-align: center;
+.preview-idle {
+  padding: 18px 4px 8px;
+}
+
+.idle-title {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.idle-list {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  counter-reset: idle;
+}
+
+.idle-list li {
+  position: relative;
+  padding-left: 28px;
   color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  counter-increment: idle;
 }
 
-.empty-ico {
-  margin: 0 0 8px;
-  font-size: 24px;
-  opacity: 0.6;
+.idle-list li::before {
+  content: counter(idle);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 40, 68, 0.2);
+  color: var(--dim);
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
-.preview-empty p:last-child {
+.idle-list li.is-done {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.idle-list li.is-done::before {
+  content: "✓";
+  border-color: rgba(31, 138, 91, 0.5);
+  background: rgba(46, 140, 104, 0.14);
+  color: #1f7a56;
+}
+
+.idle-note {
   margin: 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--hair-2);
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.score-placeholder {
+  margin: 0;
+  padding: 20px 16px;
+  border: 1px dashed rgba(60, 40, 68, 0.16);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
   font-size: 12.5px;
   line-height: 1.7;
+  text-align: center;
+}
+
+.score-placeholder strong {
+  color: var(--ink);
+}
+
+.btn-sun:disabled,
+.btn-paper:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .pv-head {
@@ -3322,6 +3468,11 @@ select.input {
   font-size: 11.5px;
 }
 
+.hcard.is-legacy {
+  background: linear-gradient(180deg, rgba(250, 246, 252, 0.92), rgba(247, 242, 250, 0.84));
+  border-color: rgba(132, 74, 164, 0.18);
+}
+
 .hcard-cat {
   margin-left: auto;
   padding: 2px 9px;
@@ -3330,6 +3481,27 @@ select.input {
   color: var(--muted);
   font-size: 10.5px;
   font-weight: 600;
+}
+
+.hcard-cat.is-legacy {
+  margin-left: 0;
+  background: rgba(132, 74, 164, 0.12);
+  color: #6f3d94;
+}
+
+.detail-banner {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: rgba(246, 227, 196, 0.4);
+  border: 1px solid rgba(176, 118, 28, 0.24);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.detail-banner strong {
+  color: var(--red);
 }
 
 .hcard-body {
@@ -3691,7 +3863,6 @@ body.has-players .side-en {
       <a href="#/board"    data-nav="board">排名</a>
       <a href="#/schedule" data-nav="schedule">预约</a>
       <a href="#/result"   data-nav="result">录赛果</a>
-      <a href="#/history"  data-nav="history">战绩</a>
     </nav>
 
     <div class="topbar-right">
@@ -3739,14 +3910,6 @@ body.has-players .side-en {
           <div id="home-next"></div>
         </div>
       </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <h2>奖项领跑</h2>
-          <a class="panel-more" href="#/rules#awards">奖项说明 →</a>
-        </div>
-        <div id="home-awards" class="award-grid"></div>
-      </div>
     </section>
 
     <!-- ---------------- 赛制 ---------------- -->
@@ -3778,11 +3941,10 @@ body.has-players .side-en {
       </div>
 
       <div class="toolbar">
-        <div class="chips" id="topic-filter">
-          <button class="chip is-on" data-cat="all" type="button">全部</button>
-          <button class="chip" data-cat="policy" type="button">社会政策 <b id="cat-policy">15</b></button>
-          <button class="chip" data-cat="value" type="button">人生价值 <b id="cat-value">16</b></button>
-          <button class="chip" data-cat="weird" type="button">抽象搞怪 <b id="cat-weird">15</b></button>
+        <div class="chips" id="topic-jump">
+          <button class="chip" data-jump="policy" type="button">社会政策 <b id="cat-policy">15</b></button>
+          <button class="chip" data-jump="value" type="button">人生价值 <b id="cat-value">16</b></button>
+          <button class="chip" data-jump="weird" type="button">抽象搞怪 <b id="cat-weird">15</b></button>
         </div>
         <div class="toolbar-right">
           <input class="input input-search" id="topic-search" type="search" placeholder="搜索辩题关键词…" autocomplete="off">
@@ -3791,39 +3953,58 @@ body.has-players .side-en {
       </div>
 
       <div class="draw-box" id="draw-box" hidden></div>
-      <div class="topic-grid" id="topic-grid"></div>
+      <div id="topic-groups"></div>
       <p class="empty" id="topic-empty" hidden>没有匹配的辩题。</p>
     </section>
 
-    <!-- ---------------- 排名 ---------------- -->
+    <!-- ---------------- 排名 / 战绩 ---------------- -->
     <section class="view" data-view="board">
       <div class="page-head">
         <h1>天梯排名</h1>
         <p>排名、段位、下一场 K 值均按<strong>精确 Elo</strong> 判断；展示分四舍五入为整数。</p>
       </div>
 
-      <div class="stat-row" id="board-stats"></div>
+      <div class="tabs" id="board-tabs" role="tablist">
+        <button class="tab is-on" data-btab="rank" role="tab" type="button">天梯榜</button>
+        <button class="tab" data-btab="record" role="tab" type="button">比赛记录</button>
+      </div>
 
-      <div class="toolbar">
-        <div class="chips">
-          <button class="chip is-on" data-board-sort="rank" type="button">按排名</button>
-          <button class="chip" data-board-sort="delta" type="button">按涨分</button>
-          <button class="chip" data-board-sort="wins" type="button">按胜场</button>
+      <div id="board-panel">
+        <div class="stat-row" id="board-stats"></div>
+
+        <div class="toolbar">
+          <div class="chips">
+            <button class="chip is-on" data-board-sort="rank" type="button">按排名</button>
+            <button class="chip" data-board-sort="delta" type="button">按涨分</button>
+            <button class="chip" data-board-sort="wins" type="button">按胜场</button>
+          </div>
+          <div class="toolbar-right">
+            <input class="input input-search" id="board-search" type="search" placeholder="搜索选手…" autocomplete="off">
+          </div>
         </div>
-        <div class="toolbar-right">
-          <input class="input input-search" id="board-search" type="search" placeholder="搜索选手…" autocomplete="off">
+
+        <div class="panel panel-flush">
+          <div class="table-wrap">
+            <table class="table table-board" id="board-table"></table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>段位分布</h2></div>
+          <div class="tier-bars" id="tier-bars"></div>
         </div>
       </div>
 
-      <div class="panel panel-flush">
-        <div class="table-wrap">
-          <table class="table table-board" id="board-table"></table>
+      <div id="record-panel" hidden>
+        <div class="toolbar">
+          <p class="hint-line" id="history-count"></p>
+          <div class="toolbar-right">
+            <button class="btn-paper" id="btn-export" type="button">导出备份</button>
+            <button class="btn-paper" id="btn-import" type="button">导入备份</button>
+            <button class="btn-paper btn-danger" id="btn-reset-all" type="button">重置全部数据</button>
+          </div>
         </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head"><h2>段位分布</h2></div>
-        <div class="tier-bars" id="tier-bars"></div>
+        <div id="history-list"></div>
       </div>
     </section>
 
@@ -3836,7 +4017,7 @@ body.has-players .side-en {
 
       <div class="split split-form">
         <div class="panel">
-          <div class="panel-head"><h2>新建预约</h2></div>
+          <div class="panel-head"><h2 id="sch-title">新建预约</h2></div>
           <form class="form" id="schedule-form" autocomplete="off">
             <div class="field-row">
               <label class="field">
@@ -3895,7 +4076,8 @@ body.has-players .side-en {
 
             <div class="form-foot">
               <p class="form-msg" id="sch-msg"></p>
-              <button class="btn-sun" type="submit">添加预约</button>
+              <button class="btn-paper" id="sch-cancel" type="button" hidden>取消编辑</button>
+              <button class="btn-sun" type="submit" id="sch-submit">添加预约</button>
             </div>
           </form>
         </div>
@@ -3939,21 +4121,22 @@ body.has-players .side-en {
             <label class="field field-sm">
               <span>评委人数 J</span>
               <select class="input" id="res-j">
+                <option value="">请选择</option>
                 <option value="1">1 位 · N=3</option>
-                <option value="2" selected>2 位 · N=6</option>
+                <option value="2">2 位 · N=6</option>
                 <option value="3">3 位 · N=9</option>
               </select>
             </label>
             <label class="field field-sm">
               <span>正方得票</span>
-              <input class="input" id="res-vp" type="number" min="0" step="1" value="4">
+              <input class="input" id="res-vp" type="number" min="0" step="1" placeholder="—">
             </label>
             <label class="field field-sm">
               <span>反方得票</span>
-              <input class="input" id="res-vn" type="number" min="0" step="1" value="2">
+              <input class="input" id="res-vn" type="number" min="0" step="1" placeholder="—">
             </label>
           </div>
-          <p class="hint-line" id="vote-hint"></p>
+          <p class="hint-line" id="vote-hint">先选比赛、评委人数和得票数。</p>
 
           <div class="panel-head">
             <h2>3 · 分数票</h2>
@@ -3966,65 +4149,70 @@ body.has-players .side-en {
           <div id="score-editor"></div>
           <div class="score-total" id="score-total"></div>
 
-          <div class="panel-head"><h2>4 · 附加分</h2></div>
-          <div class="field-row">
-            <label class="field field-sm">
-              <span>正方优异表现 P</span>
-              <input class="input" id="res-pp" type="number" min="0" max="5" step="0.5" value="0">
-            </label>
-            <label class="field field-sm">
-              <span>反方优异表现 P</span>
-              <input class="input" id="res-pn" type="number" min="0" max="5" step="0.5" value="0">
-            </label>
-          </div>
-          <p class="hint-line">优异表现 0~5 分（环节优异表现额外加分）。多位评委时取平均，保留 1 位小数；实际加成再乘同对手衰减 D。</p>
+          <details class="adv" id="adv-box">
+            <summary>更多设置（可选）：优异表现、攻防票、裁判长裁定、辩题分类</summary>
 
-          <label class="check">
-            <input id="res-defense-on" type="checkbox">
-            <span>启用攻防票附加分（M = J 张，单独结算，默认 0）</span>
-          </label>
-          <div class="field-row" id="defense-row" hidden>
-            <label class="field field-sm">
-              <span>正方攻防票</span>
-              <input class="input" id="res-dp" type="number" min="0" step="1" value="0">
-            </label>
-            <label class="field field-sm">
-              <span>反方攻防票</span>
-              <input class="input" id="res-dn" type="number" min="0" step="1" value="0">
-            </label>
-          </div>
+            <div class="field-row">
+              <label class="field field-sm">
+                <span>正方优异表现 P</span>
+                <input class="input" id="res-pp" type="number" min="0" max="5" step="0.5" placeholder="0~5">
+              </label>
+              <label class="field field-sm">
+                <span>反方优异表现 P</span>
+                <input class="input" id="res-pn" type="number" min="0" max="5" step="0.5" placeholder="0~5">
+              </label>
+            </div>
+            <p class="hint-line">环节优异表现额外加分，0~5 分。多位评委时取平均；实际加成再乘同对手衰减 D。</p>
 
-          <details class="adv">
-            <summary>裁判长特殊裁定（可选）</summary>
+            <label class="check">
+              <input id="res-defense-on" type="checkbox">
+              <span>启用攻防票附加分（M = J 张，单独结算，默认 0）</span>
+            </label>
+            <div class="field-row" id="defense-row" hidden>
+              <label class="field field-sm">
+                <span>正方攻防票</span>
+                <input class="input" id="res-dp" type="number" min="0" step="1" placeholder="0">
+              </label>
+              <label class="field field-sm">
+                <span>反方攻防票</span>
+                <input class="input" id="res-dn" type="number" min="0" step="1" placeholder="0">
+              </label>
+            </div>
+
             <div class="field-row">
               <label class="field field-sm">
                 <span>正方 Elo 微调</span>
-                <input class="input" id="res-adjp" type="number" step="0.5" value="0">
+                <input class="input" id="res-adjp" type="number" step="0.5" placeholder="0">
               </label>
               <label class="field field-sm">
                 <span>反方 Elo 微调</span>
-                <input class="input" id="res-adjn" type="number" step="0.5" value="0">
+                <input class="input" id="res-adjn" type="number" step="0.5" placeholder="0">
               </label>
             </div>
             <label class="field">
-              <span>裁定理由（必填）</span>
+              <span>裁判长裁定理由（填了微调就必填）</span>
               <input class="input" id="res-adjnote" type="text" placeholder="例如 违规抢话扣 1 分">
+            </label>
+
+            <label class="field">
+              <span>辩题分类（用于奖项统计）</span>
+              <select class="input" id="res-cat">
+                <option value="">不计</option>
+                <option value="policy">社会政策</option>
+                <option value="value">人生价值</option>
+                <option value="weird">抽象搞怪</option>
+              </select>
+            </label>
+
+            <label class="check">
+              <input id="res-legacy" type="checkbox">
+              <span>这场在系统建立前已经打完，只存档、<strong>不计入排名</strong>（赛季初积分已包含它）</span>
             </label>
           </details>
 
-          <label class="field">
-            <span>辩题分类（用于奖项统计）</span>
-            <select class="input" id="res-cat">
-              <option value="">不计</option>
-              <option value="policy">社会政策</option>
-              <option value="value">人生价值</option>
-              <option value="weird">抽象搞怪</option>
-            </select>
-          </label>
-
           <div class="form-foot">
             <p class="form-msg" id="res-msg"></p>
-            <button class="btn-sun" id="btn-settle" type="button">结算并更新排名</button>
+            <button class="btn-sun" id="btn-settle" type="button" disabled>结算并更新排名</button>
           </div>
         </div>
 
@@ -4033,23 +4221,6 @@ body.has-players .side-en {
           <div id="preview"></div>
         </div>
       </div>
-    </section>
-
-    <!-- ---------------- 战绩 ---------------- -->
-    <section class="view" data-view="history">
-      <div class="page-head">
-        <h1>已结算战绩</h1>
-        <p>按结算顺序回放，任何一场都能撤销重算。</p>
-      </div>
-      <div class="toolbar">
-        <p class="hint-line" id="history-count"></p>
-        <div class="toolbar-right">
-          <button class="btn-paper" id="btn-export" type="button">导出备份</button>
-          <button class="btn-paper" id="btn-import" type="button">导入备份</button>
-          <button class="btn-paper btn-danger" id="btn-reset-all" type="button">重置全部数据</button>
-        </div>
-      </div>
-      <div id="history-list"></div>
     </section>
 
   </main>
@@ -4262,9 +4433,9 @@ SR.FORMATS = {
 
 /* ---------- 辩题库（46 题，三类）---------- */
 SR.TOPIC_CATS = [
-  { key: 'policy', name: '社会政策', tone: 'c-policy' },
-  { key: 'value',  name: '人生价值', tone: 'c-value' },
-  { key: 'weird',  name: '抽象搞怪', tone: 'c-weird' }
+  { key: 'policy', name: '社会政策', tone: 'c-policy', desc: '政策、制度与社会现象的现实取舍' },
+  { key: 'value',  name: '人生价值', tone: 'c-value',  desc: '人生意义与价值排序' },
+  { key: 'weird',  name: '抽象搞怪', tone: 'c-weird',  desc: '二次元、脑洞与抽象幽默' }
 ];
 
 SR.TOPICS = [
@@ -4327,7 +4498,7 @@ SR.SEED_PLAYERS = [
   { name: '杰瑞',     elo: 2160.00 },
   { name: '天瑜',     elo: 2120.00 },
   { name: 'Jason',    elo: 2100.00 },
-  { name: '李想',     elo: 2070.00 },
+  { name: '李想',     elo: 2072.00 },
   { name: '紫熙',     elo: 2030.00 },
   { name: 'Steven',   elo: 1990.00 },
   { name: '钰箎',     elo: 1960.00 },
@@ -4336,7 +4507,7 @@ SR.SEED_PLAYERS = [
   { name: '超哥',     elo: 1800.00 },
   { name: '雨哥',     elo: 1740.00 },
   { name: '思婷',     elo: 1680.00 },
-  { name: '芷嫣',     elo: 1640.50 },
+  { name: '芷嫣',     elo: 1638.50 },
   { name: '沁雅',     elo: 1600.00 },
   { name: '思慕',     elo: 1560.00 },
   { name: '刘昱',     elo: 1510.00 },
@@ -4354,15 +4525,22 @@ SR.SEED_PLAYERS = [
   { name: '傲璇',     elo: 1240.00 }
 ];
 
-/* ---------- 6 场预约（据《赛程》页）----------
-   sideA 为排在前面的选手；posSide 表示谁是正方                 */
+/* ---------- 赛前已结束的对局（已在赛季初积分里算过，不再重复计入排名）----------
+   legacy 字段描述那场的赛果，录入后标记为「历史战绩 · 不计入排名」 */
 SR.SEED_MATCHES = [
   {
     a: '诺一', b: '芷嫣', posSide: 'a',
     date: '2026-12-13', time: '15:00-16:00',
     topic: '君子更像是论迹不论心 / 论心不论迹', cat: 'value',
     type: 'challenge', watchers: ['钰箎', '思慕'],
-    note: '芷嫣发起挑战（芷嫣挑战次数减一）'
+    note: '芷嫣发起挑战（芷嫣挑战次数减一）',
+    legacy: {
+      winnerSide: 'neg',            // 芷嫣（反方）胜
+      j: 2, vw: 3, vl: 3, tieBroken: true,
+      scorePos: 143, scoreNeg: 145,
+      at: '2026-12-13T15:00:00+08:00',
+      note: '原记录：诺一 +5.00 ELO（已计入赛季初积分）'
+    }
   },
   {
     a: '诺一', b: '雨哥', posSide: 'undecided',
@@ -4775,6 +4953,8 @@ SR.FORMULAS = [
     var valid = 0;
     var dropped = [];
 
+    /* 交手次数要按「真实打过的场次」算，历史存档场次也算一次交手；
+       但 applied === false 的场次不做 Elo 变动（已含在赛季初积分里）。 */
     (results || []).slice().sort(function (a, b) {
       return (a.at || 0) - (b.at || 0) || (a.seq || 0) - (b.seq || 0);
     }).forEach(function (r) {
@@ -4785,6 +4965,8 @@ SR.FORMULAS = [
       var key = w.id < l.id ? w.id + '|' + l.id : l.id + '|' + w.id;
       pairs[key] = (pairs[key] || 0) + 1;
       var nth = pairs[key];
+
+      if (r.applied === false) return;   // 只记交手次数，不动积分
 
       var res = settle({
         winner: { elo: w.elo, streak: w.streak },
@@ -4838,7 +5020,10 @@ SR.FORMULAS = [
     });
     board.forEach(function (row, i) { row.rank = i + 1; });
 
-    return { board: board, byId: byId, settled: valid, total: (results || []).length, dropped: dropped };
+    return {
+      board: board, byId: byId, settled: valid,
+      total: (results || []).length, recorded: (results || []).length, dropped: dropped
+    };
   }
 
   /* ---------- 奖项 ---------- */
@@ -5024,6 +5209,42 @@ SR.FORMULAS = [
   var DB = null;
   var BOARD = null;      // replay 结果
   var VIEW = 'home';
+  var boardTab = 'rank'; // rank | record
+
+  /* 赛前那场已打完的比赛：只存档，不计入排名（赛季初积分已包含它） */
+  function legacySpec() {
+    var m0 = SR.SEED_MATCHES.filter(function (x) { return x.legacy; })[0];
+    return m0 ? m0.legacy : null;
+  }
+
+  function attachLegacy(match) {
+    var spec = legacySpec();
+    if (!spec) return null;
+    var posId = match.posSide === 'b' ? match.b : match.a;
+    var negId = posId === match.a ? match.b : match.a;
+    var winnerId = spec.winnerSide === 'pos' ? posId : negId;
+    var loserId = spec.winnerSide === 'pos' ? negId : posId;
+    var at = Date.parse(spec.at);
+    return {
+      id: uid('r'),
+      matchId: match.id,
+      at: Number.isFinite(at) ? at : Date.now(),
+      posId: posId, negId: negId,
+      winnerId: winnerId, loserId: loserId,
+      winSide: spec.winnerSide,
+      j: spec.j, vw: spec.vw, vl: spec.vl,
+      vp: spec.vw, vn: spec.vl,
+      tieBroken: Boolean(spec.tieBroken),
+      scorePos: spec.scorePos, scoreNeg: spec.scoreNeg,
+      pWin: 0, pLose: 0,
+      defense: { enabled: false },
+      adjust: { win: 0, lose: 0, note: '' },
+      cat: match.cat || '',
+      cxDuel: null,
+      applied: false,          // ← 不计入排名
+      legacyNote: spec.note || ''
+    };
+  }
 
   function seed() {
     var players = SR.SEED_PLAYERS.map(function (p, i) {
@@ -5032,8 +5253,9 @@ SR.FORMULAS = [
     var byName = {};
     players.forEach(function (p) { byName[p.name] = p.id; });
 
+    var results = [];
     var matches = SR.SEED_MATCHES.map(function (m) {
-      return {
+      var match = {
         id: uid('m'),
         a: byName[m.a] || players[0].id,
         b: byName[m.b] || players[1].id,
@@ -5043,14 +5265,48 @@ SR.FORMULAS = [
         topic: m.topic,
         cat: m.cat,
         type: m.type,
-        watchers: m.watchers || [],
+        watchers: (m.watchers || []).slice(),
         note: m.note || '',
         resultId: null,
         createdAt: Date.now()
       };
+      if (m.legacy) {
+        var r = attachLegacy(match);
+        if (r) { results.push(r); match.resultId = r.id; }
+      }
+      return match;
     });
 
-    return { v: 1, createdAt: Date.now(), players: players, matches: matches, results: [] };
+    return { v: 2, createdAt: Date.now(), players: players, matches: matches, results: results };
+  }
+
+  /* 旧数据（v1）升级：修正两位选手的赛季初积分 + 补录赛前那场 */
+  function migrate(d) {
+    if (d.v === 2) return d;
+
+    var fixed = { '李想': 2072, '芷嫣': 1638.5 };
+    d.players.forEach(function (p) {
+      if (fixed[p.name] !== undefined && E.round2(p.elo) !== E.round2(fixed[p.name])) {
+        p.elo = E.round2(fixed[p.name]);
+      }
+    });
+
+    var byName = {};
+    d.players.forEach(function (p) { byName[p.name] = p; });
+    var A = byName['诺一'];
+    var B = byName['芷嫣'];
+    if (A && B) {
+      var m = d.matches.filter(function (x) {
+        return (x.a === A.id && x.b === B.id) || (x.a === B.id && x.b === A.id);
+      })[0];
+      if (m && !m.resultId) {
+        var r = attachLegacy(m);
+        if (r) { d.results.push(r); m.resultId = r.id; }
+      }
+    }
+
+    d.v = 2;
+    return d;
   }
 
   function load() {
@@ -5058,10 +5314,10 @@ SR.FORMULAS = [
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return seed();
       var d = JSON.parse(raw);
-      if (!d || d.v !== 1 || !Array.isArray(d.players)) return seed();
+      if (!d || (d.v !== 1 && d.v !== 2) || !Array.isArray(d.players)) return seed();
       if (!Array.isArray(d.matches)) d.matches = [];
       if (!Array.isArray(d.results)) d.results = [];
-      return d;
+      return migrate(d);
     } catch (err) {
       return seed();
     }
@@ -5107,12 +5363,18 @@ SR.FORMULAS = [
   /* 路由                                                               */
   /* ------------------------------------------------------------------ */
 
-  var VIEWS = ['home', 'rules', 'topics', 'board', 'schedule', 'result', 'history'];
+  var VIEWS = ['home', 'rules', 'topics', 'board', 'schedule', 'result'];
 
   function route() {
     var hash = (location.hash || '#/home').replace(/^#\/?/, '');
     var parts = hash.split('#');
     var name = parts[0] || 'home';
+
+    /* 战绩已并入「排名」页的第二个标签，旧链接仍然可用 */
+    if (name === 'history') { boardTab = 'record'; name = 'board'; parts[1] = 'record'; }
+    if (name === 'board' && parts[1] === 'record') boardTab = 'record';
+    if (name === 'board' && parts[1] === 'rank') boardTab = 'rank';
+
     if (VIEWS.indexOf(name) < 0) name = 'home';
     VIEW = name;
 
@@ -5153,14 +5415,13 @@ SR.FORMULAS = [
     $('hero-season').textContent = SR.SEASON.replace('S1 · ', '');
     $('season-chip').textContent = SR.SEASON.split(' ·')[0];
 
-    var settledCount = b.settled;
-    var activeCount = b.board.filter(function (p) { return p.matches > 0; }).length;
+    var recorded = DB.results.length;
+    var rankedCount = b.settled;
 
     $('home-stats').innerHTML = [
       statCard('参赛选手', String(b.board.length), '人 · 赛季初积分已录入'),
-      statCard('已结算', String(settledCount), '场 · 共 ' + DB.matches.length + ' 场预约'),
-      statCard('当前第一', leader ? esc(leader.name) : '—', leader ? esc(elo2(leader.elo)) + ' · ' + leader.tier.name : '暂无'),
-      statCard('出赛人数', String(activeCount), '人 · 本季已有战绩')
+      statCard('已赛', String(recorded), '场 · 其中 ' + rankedCount + ' 场计入排名'),
+      statCard('当前第一', leader ? esc(leader.name) : '—', leader ? esc(elo2(leader.elo)) + ' · ' + leader.tier.name : '暂无')
     ].join('');
 
     $('home-top').innerHTML = top.length ? top.map(function (p, i) {
@@ -5182,16 +5443,6 @@ SR.FORMULAS = [
         '<span class="row-topic">' + esc(shortTopic(m.topic)) + '</span>' +
         '</a>';
     }).join('') : '<p class="empty">暂无待进行的比赛。</p>';
-
-    var aw = E.awards(BOARD.board, DB.results);
-    $('home-awards').innerHTML = SR.AWARDS.map(function (a) {
-      var hit = aw[a.rule];
-      return '<div class="award">' +
-        '<p class="award-name">' + esc(a.name) + '</p>' +
-        '<p class="award-who">' + (hit ? esc(hit.p.name) : '<span class="muted">暂无</span>') + '</p>' +
-        '<p class="award-desc">' + esc(a.desc) + '</p>' +
-        '</div>';
-    }).join('');
   }
 
   function shortTopic(t) {
@@ -5465,41 +5716,68 @@ SR.FORMULAS = [
   /* 辩题                                                               */
   /* ------------------------------------------------------------------ */
 
-  var topicCat = 'all';
   var topicQuery = '';
+
+  function topicCard(t, idx) {
+    var cat = SR.TOPIC_CATS.filter(function (c) { return c.key === t.cat; })[0];
+    return '<article class="topic ' + cat.tone + '">' +
+      '<div class="topic-head"><span class="topic-cat">' + cat.name + '</span>' +
+      '<span class="topic-no">#' + idx + '</span></div>' +
+      '<p class="topic-pos"><b>正</b>' + esc(t.pos) + '</p>' +
+      '<p class="topic-neg"><b>反</b>' + esc(t.neg) + '</p>' +
+      '<button class="topic-use" type="button" data-use-topic="' + (idx - 1) + '">用于预约 →</button>' +
+      '</article>';
+  }
 
   function renderTopics() {
     $('topic-count').textContent = String(SR.TOPICS.length);
+
+    var q = topicQuery.toLowerCase();
+    var groups = SR.TOPIC_CATS.map(function (c) {
+      var all = [];
+      SR.TOPICS.forEach(function (t, i) {
+        if (t.cat !== c.key) return;
+        all.push({ t: t, idx: i + 1 });
+      });
+      var hit = q ? all.filter(function (o) {
+        return (o.t.pos + o.t.neg).toLowerCase().indexOf(q) >= 0;
+      }) : all;
+      return { cat: c, all: all, hit: hit };
+    });
+
     SR.TOPIC_CATS.forEach(function (c) {
-      $('cat-' + c.key).textContent = String(SR.TOPICS.filter(function (t) { return t.cat === c.key; }).length);
+      var g = groups.filter(function (x) { return x.cat.key === c.key; })[0];
+      $('cat-' + c.key).textContent = String(g ? g.all.length : 0);
     });
 
-    var list = SR.TOPICS.filter(function (t) {
-      if (topicCat !== 'all' && t.cat !== topicCat) return false;
-      if (!topicQuery) return true;
-      var q = topicQuery.toLowerCase();
-      return (t.pos + t.neg).toLowerCase().indexOf(q) >= 0;
-    });
+    var total = groups.reduce(function (a, g) { return a + g.hit.length; }, 0);
+    $('topic-empty').hidden = total > 0;
 
-    $('topic-empty').hidden = list.length > 0;
-    $('topic-grid').innerHTML = list.map(function (t, i) {
-      var cat = SR.TOPIC_CATS.filter(function (c) { return c.key === t.cat; })[0];
-      var idx = SR.TOPICS.indexOf(t) + 1;
-      return '<article class="topic ' + cat.tone + '">' +
-        '<div class="topic-head"><span class="topic-cat">' + cat.name + '</span>' +
-        '<span class="topic-no">#' + idx + '</span></div>' +
-        '<p class="topic-pos"><b>正</b>' + esc(t.pos) + '</p>' +
-        '<p class="topic-neg"><b>反</b>' + esc(t.neg) + '</p>' +
-        '<button class="topic-use" type="button" data-use-topic="' + (SR.TOPICS.indexOf(t)) + '">用于预约 →</button>' +
-        '</article>';
+    $('topic-groups').innerHTML = groups.map(function (g) {
+      if (!g.hit.length) return '';
+      return '<section class="topic-group" id="tg-' + g.cat.key + '">' +
+        '<div class="topic-group-head">' +
+        '<span class="tg-dot ' + g.cat.tone + '"></span>' +
+        '<h2>' + esc(g.cat.name) + '</h2>' +
+        '<span class="tg-count">' + g.hit.length + ' 题' + (q ? ' / 共 ' + g.all.length : '') + '</span>' +
+        '<span class="tg-desc">' + esc(g.cat.desc) + '</span>' +
+        '</div>' +
+        '<div class="topic-grid">' + g.hit.map(function (o) { return topicCard(o.t, o.idx); }).join('') + '</div>' +
+        '</section>';
     }).join('');
   }
 
-  $$('#topic-filter .chip').forEach(function (c) {
+  $$('#topic-jump .chip').forEach(function (c) {
     c.addEventListener('click', function () {
-      topicCat = c.getAttribute('data-cat');
-      $$('#topic-filter .chip').forEach(function (x) { x.classList.toggle('is-on', x === c); });
-      renderTopics();
+      var key = c.getAttribute('data-jump');
+      if (topicQuery) { topicQuery = ''; $('topic-search').value = ''; renderTopics(); }
+      var node = $('tg-' + key);
+      if (node) {
+        var y = node.getBoundingClientRect().top + window.scrollY - 84;
+        window.scrollTo({ top: y, behavior: 'smooth' });
+        node.classList.add('is-flash');
+        window.setTimeout(function () { node.classList.remove('is-flash'); }, 900);
+      }
     });
   });
 
@@ -5550,7 +5828,28 @@ SR.FORMULAS = [
   var boardSort = 'rank';
   var boardQuery = '';
 
-  function renderBoard() {
+  function setBoardTab(tab) {
+    boardTab = tab === 'record' ? 'record' : 'rank';
+    $$('#board-tabs .tab').forEach(function (t) {
+      t.classList.toggle('is-on', t.getAttribute('data-btab') === boardTab);
+    });
+    $('board-panel').hidden = boardTab !== 'rank';
+    $('record-panel').hidden = boardTab !== 'record';
+    if (boardTab === 'rank') renderBoardRank();
+    else renderRecord();
+  }
+
+  function renderBoard() { setBoardTab(boardTab); }
+
+  $$('#board-tabs .tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      var tab = t.getAttribute('data-btab');
+      setBoardTab(tab);
+      location.replace('#/board' + (tab === 'record' ? '#record' : ''));
+    });
+  });
+
+  function renderBoardRank() {
     var rows = BOARD.board.slice();
 
     if (boardQuery) {
@@ -5614,12 +5913,12 @@ SR.FORMULAS = [
     c.addEventListener('click', function () {
       boardSort = c.getAttribute('data-board-sort');
       $$('[data-board-sort]').forEach(function (x) { x.classList.toggle('is-on', x === c); });
-      renderBoard();
+      renderBoardRank();
     });
   });
   $('board-search').addEventListener('input', function () {
     boardQuery = this.value.trim();
-    renderBoard();
+    renderBoardRank();
   });
 
   /* ------------------------------------------------------------------ */
@@ -5648,14 +5947,76 @@ SR.FORMULAS = [
       }).join('');
   }
 
-  function renderSchedule() {
-    fillPlayerSelect($('sch-a'));
-    fillPlayerSelect($('sch-b'));
-    if ($('sch-b').value === $('sch-a').value) {
-      var other = DB.players.filter(function (p) { return p.id !== $('sch-a').value; })[0];
-      if (other) $('sch-b').value = other.id;
+  var editingMatchId = null;
+
+  function ensureTopicOption(value) {
+    var sel = $('sch-topic');
+    if (!value) return;
+    var exists = Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
+    if (exists) return;
+    var opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value;
+    sel.appendChild(opt);
+  }
+
+  function fillScheduleForm(m) {
+    editingMatchId = m ? m.id : null;
+
+    var a = $('sch-a');
+    var b = $('sch-b');
+    var side = $('sch-side');
+    var locked = Boolean(m && m.resultId);
+
+    if (m) {
+      a.value = m.a;
+      b.value = m.b;
+      side.value = m.posSide || 'undecided';
+      $('sch-type').value = m.type || 'normal';
+      $('sch-date').value = m.date || '';
+      $('sch-time').value = m.time || '';
+      ensureTopicOption(m.topic || '待定');
+      $('sch-topic').value = m.topic || '待定';
+      $('sch-watch').value = (m.watchers || []).join(', ');
+      $('sch-note').value = m.note || '';
+    } else {
+      a.value = '';
+      b.value = '';
+      side.value = 'a';
+      $('sch-type').value = 'normal';
+      var d = new Date();
+      $('sch-date').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      $('sch-time').value = '';
+      $('sch-topic').value = '待定';
+      $('sch-watch').value = '';
+      $('sch-note').value = '';
     }
-    if (!$('sch-topic').options.length) fillTopicSelect();
+
+    a.disabled = locked;
+    b.disabled = locked;
+    side.disabled = locked;
+
+    $('sch-title').textContent = m ? '编辑预约' : '新建预约';
+    $('sch-submit').textContent = m ? '保存修改' : '添加预约';
+    $('sch-cancel').hidden = !m;
+    $('sch-msg').textContent = m
+      ? (locked ? '这场已结算，选手与持方已锁定；日期、辩题、观众、备注仍可补。' : '补上之前没填的资料，保存即可。')
+      : '';
+
+    if (m) {
+      var card = $('sch-title').closest('.panel');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function renderSchedule() {
+    fillPlayerSelect($('sch-a'), { placeholder: '请选择' });
+    fillPlayerSelect($('sch-b'), { placeholder: '请选择' });
+    if ($('sch-topic').options.length === 0) fillTopicSelect();
+    if (editingMatchId) {
+      var m = matchById(editingMatchId);
+      if (m) { fillScheduleForm(m); } else { editingMatchId = null; }
+    }
     renderScheduleList();
   }
 
@@ -5692,6 +6053,7 @@ SR.FORMULAS = [
           '<div class="match-actions">' +
           (doneRes ? '' : '<button class="mini" type="button" data-settle="' + m.id + '">录赛果</button>') +
           (doneRes ? '<button class="mini" type="button" data-view-result="' + m.resultId + '">查看结算</button>' : '') +
+          '<button class="mini" type="button" data-edit-match="' + m.id + '">编辑</button>' +
           '<button class="mini" type="button" data-timer-match="' + m.id + '">用此局计时</button>' +
           '<button class="mini mini-danger" type="button" data-del-match="' + m.id + '">删除</button>' +
           '</div></div>';
@@ -5714,6 +6076,28 @@ SR.FORMULAS = [
     var type = $('sch-type').value;
     var watchers = $('sch-watch').value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
     var topic = $('sch-topic').value;
+    var cat = (SR.TOPICS.filter(function (t) { return (t.pos + ' / ' + t.neg) === topic; })[0] || {}).cat || '';
+
+    if (editingMatchId) {
+      var m = matchById(editingMatchId);
+      if (!m) { msg.textContent = '这场预约已经不存在了。'; return; }
+      if (!m.resultId) {
+        m.a = a; m.b = b; m.posSide = posSide;
+      }
+      m.type = type;
+      m.date = $('sch-date').value;
+      m.time = $('sch-time').value.trim();
+      m.topic = topic;
+      m.cat = cat;
+      m.watchers = watchers;
+      m.note = $('sch-note').value.trim();
+      save();
+      fillScheduleForm(null);
+      renderScheduleList();
+      toast('已保存：' + nameOf(m.a) + ' vs ' + nameOf(m.b));
+      renderAll();
+      return;
+    }
 
     DB.matches.push({
       id: uid('m'),
@@ -5722,7 +6106,7 @@ SR.FORMULAS = [
       date: $('sch-date').value,
       time: $('sch-time').value.trim(),
       topic: topic,
-      cat: (SR.TOPICS.filter(function (t) { return (t.pos + ' / ' + t.neg) === topic; })[0] || {}).cat || '',
+      cat: cat,
       type: type,
       watchers: watchers,
       note: $('sch-note').value.trim(),
@@ -5732,10 +6116,15 @@ SR.FORMULAS = [
 
     save();
     msg.textContent = '';
-    $('sch-watch').value = '';
-    $('sch-note').value = '';
+    fillScheduleForm(null);
     renderScheduleList();
     toast('已添加预约：' + nameOf(a) + ' vs ' + nameOf(b));
+    renderAll();
+  });
+
+  $('sch-cancel').addEventListener('click', function () {
+    fillScheduleForm(null);
+    toast('已取消编辑');
   });
 
   document.addEventListener('click', function (ev) {
@@ -5776,6 +6165,15 @@ SR.FORMULAS = [
       showResultDetail(t.getAttribute('data-view-result'));
       return;
     }
+
+    if (t.hasAttribute('data-edit-match')) {
+      var em = matchById(t.getAttribute('data-edit-match'));
+      if (em) {
+        if (VIEW !== 'schedule') { go('schedule'); }
+        fillScheduleForm(em);
+      }
+      return;
+    }
   });
 
   var pendingPick = null;
@@ -5797,10 +6195,10 @@ SR.FORMULAS = [
   };
 
   function blankJudge() {
-    var dims = { content: 0, attack: 0, wording: 0, clarity: 0, manner: 0 };
+    var dims = { content: null, attack: null, wording: null, clarity: null, manner: null };
     var grid = {};
     SR.RUBRIC.stages.forEach(function (s) {
-      grid[s.key] = { content: 0, attack: 0, wording: 0, clarity: 0, manner: 0 };
+      grid[s.key] = { content: null, attack: null, wording: null, clarity: null, manner: null };
     });
     return {
       pos: JSON.parse(JSON.stringify(dims)),
@@ -5812,8 +6210,8 @@ SR.FORMULAS = [
 
   function syncJudgeCount(j) {
     while (scoreState.judges.length < j) scoreState.judges.push(blankJudge());
-    scoreState.judges.length = j;
-    if (scoreState.judge >= j) scoreState.judge = j - 1;
+    scoreState.judges.length = Math.max(0, j);
+    if (scoreState.judge >= j) scoreState.judge = Math.max(0, j - 1);
   }
 
   function renderResult() {
@@ -5827,14 +6225,11 @@ SR.FORMULAS = [
       }).join('');
     if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
 
-    fillPlayerSelect($('res-pos'));
-    fillPlayerSelect($('res-neg'));
-    if ($('res-pos').value === $('res-neg').value) {
-      var other = DB.players.filter(function (p) { return p.id !== $('res-pos').value; })[0];
-      if (other) $('res-neg').value = other.id;
-    }
+    fillPlayerSelect($('res-pos'), { placeholder: '请选择' });
+    fillPlayerSelect($('res-neg'), { placeholder: '请选择' });
 
-    syncJudgeCount(Number($('res-j').value));
+    var jRaw = $('res-j').value;
+    syncJudgeCount(jRaw === '' ? 0 : Number(jRaw));
     renderScoreEditor();
     updatePreview();
     flushPendingPick();
@@ -5863,7 +6258,7 @@ SR.FORMULAS = [
 
   $('res-j').addEventListener('change', function () {
     readScoreEditor();
-    syncJudgeCount(Number(this.value));
+    syncJudgeCount(this.value === '' ? 0 : Number(this.value));
     renderScoreEditor();
     updatePreview();
   });
@@ -5887,6 +6282,13 @@ SR.FORMULAS = [
 
   function renderScoreEditor() {
     var host = $('score-editor');
+
+    if (!scoreState.judges.length) {
+      host.innerHTML = '<p class="score-placeholder">先在上面选择<strong>评委人数</strong>，这里就会出现每位评委的打分卡。</p>';
+      $('score-total').innerHTML = '<span class="st-note">还没开始打分</span>';
+      return;
+    }
+
     var j = scoreState.judges[scoreState.judge] || blankJudge();
     var tabs = '';
     if (scoreState.judges.length > 1) {
@@ -5896,6 +6298,7 @@ SR.FORMULAS = [
     }
 
     var html = tabs;
+    var val = function (v) { return v == null ? '' : v; };
 
     if (scoreState.mode === 'quick') {
       html += ['pos', 'neg'].map(function (side) {
@@ -5904,8 +6307,8 @@ SR.FORMULAS = [
           '<div class="score-grid">' + SR.RUBRIC.dims.map(function (d) {
             return '<label class="score-field">' +
               '<span>' + d.name + '<em>/' + d.max + '</em></span>' +
-              '<input class="input" type="number" min="0" max="' + d.max + '" step="0.5" ' +
-              'data-score="' + side + ':' + d.key + '" value="' + (j[side][d.key] || 0) + '">' +
+              '<input class="input" type="number" min="0" max="' + d.max + '" step="0.5" placeholder="—" ' +
+              'data-score="' + side + ':' + d.key + '" value="' + val(j[side][d.key]) + '">' +
               '</label>';
           }).join('') + '</div>' +
           '<p class="score-sum">小计 <b data-sum="' + side + '">0</b> / 100</p>' +
@@ -5921,8 +6324,8 @@ SR.FORMULAS = [
           var cells = SR.RUBRIC.dims.map(function (d) {
             var max = s.max[d.key] || 0;
             if (!max) return '<td class="num muted">/</td>';
-            return '<td class="num"><input class="input input-cell" type="number" min="0" max="' + max + '" step="0.5" ' +
-              'data-grid="' + side + ':' + s.key + ':' + d.key + '" value="' + ((grid[s.key] || {})[d.key] || 0) + '"></td>';
+            return '<td class="num"><input class="input input-cell" type="number" min="0" max="' + max + '" step="0.5" placeholder="—" ' +
+              'data-grid="' + side + ':' + s.key + ':' + d.key + '" value="' + val((grid[s.key] || {})[d.key]) + '"></td>';
           }).join('');
           return '<tr><td class="strong">' + s.name + '</td>' + cells +
             '<td class="num strong" data-stage="' + side + ':' + s.key + '">0</td></tr>';
@@ -5942,16 +6345,19 @@ SR.FORMULAS = [
   function readScoreEditor() {
     var j = scoreState.judges[scoreState.judge];
     if (!j) return;
+    var num = function (inp) {
+      var raw = String(inp.value).trim();
+      return raw === '' ? null : Number(raw);
+    };
     $$('[data-score]', $('score-editor')).forEach(function (inp) {
       var parts = inp.getAttribute('data-score').split(':');
-      var v = Number(inp.value) || 0;
-      j[parts[0]][parts[1]] = v;
+      j[parts[0]][parts[1]] = num(inp);
     });
     $$('[data-grid]', $('score-editor')).forEach(function (inp) {
       var parts = inp.getAttribute('data-grid').split(':');
       var grid = parts[0] === 'pos' ? j.gridPos : j.gridNeg;
       if (!grid[parts[1]]) grid[parts[1]] = {};
-      grid[parts[1]][parts[2]] = Number(inp.value) || 0;
+      grid[parts[1]][parts[2]] = num(inp);
     });
   }
 
@@ -6028,38 +6434,52 @@ SR.FORMULAS = [
     updatePreview();
   });
 
+  $('res-legacy').addEventListener('change', function () { updatePreview(); });
+
+  function numOrNull(id) {
+    var raw = String($(id).value).trim();
+    return raw === '' ? null : Number(raw);
+  }
+
   function currentInput() {
     var posId = $('res-pos').value;
     var negId = $('res-neg').value;
-    var j = Number($('res-j').value);
-    var vp = Number($('res-vp').value);
-    var vn = Number($('res-vn').value);
 
     var sumPos = E.round2(scoreState.judges.reduce(function (a, x) { return a + judgeSum(x, 'pos'); }, 0));
     var sumNeg = E.round2(scoreState.judges.reduce(function (a, x) { return a + judgeSum(x, 'neg'); }, 0));
 
     return {
-      posId: posId, negId: negId, j: j, vp: vp, vn: vn,
+      posId: posId, negId: negId,
+      j: numOrNull('res-j'),
+      vp: numOrNull('res-vp'),
+      vn: numOrNull('res-vn'),
       sumPos: sumPos, sumNeg: sumNeg,
-      pp: Number($('res-pp').value) || 0,
-      pn: Number($('res-pn').value) || 0,
+      pp: numOrNull('res-pp') || 0,
+      pn: numOrNull('res-pn') || 0,
       defenseOn: $('res-defense-on').checked,
-      dp: Number($('res-dp').value) || 0,
-      dn: Number($('res-dn').value) || 0,
-      adjP: Number($('res-adjp').value) || 0,
-      adjN: Number($('res-adjn').value) || 0,
+      dp: numOrNull('res-dp') || 0,
+      dn: numOrNull('res-dn') || 0,
+      adjP: numOrNull('res-adjp') || 0,
+      adjN: numOrNull('res-adjn') || 0,
       adjNote: $('res-adjnote').value.trim(),
-      cat: $('res-cat').value
+      cat: $('res-cat').value,
+      legacy: $('res-legacy').checked
     };
   }
 
   /* 判定胜方：票多者胜；平票用分数票破平 */
   function decideWinner(inp) {
-    if (inp.vp + inp.vn !== inp.j * 3) {
-      return { ok: false, error: '得票数之和必须等于 N = ' + inp.j + ' × 3 = ' + (inp.j * 3) + '。' };
+    if (inp.j == null || !Number.isFinite(inp.j) || inp.j < 1 || inp.j > 3) {
+      return { ok: false, error: '请先选择评委人数（1、2 或 3 位）。' };
+    }
+    if (inp.vp == null || inp.vn == null || !Number.isFinite(inp.vp) || !Number.isFinite(inp.vn)) {
+      return { ok: false, error: '请填入正反双方的得票数。' };
     }
     if (!Number.isInteger(inp.vp) || !Number.isInteger(inp.vn) || inp.vp < 0 || inp.vn < 0) {
       return { ok: false, error: '得票数必须是非负整数。' };
+    }
+    if (inp.vp + inp.vn !== inp.j * 3) {
+      return { ok: false, error: '得票数之和必须等于 N = ' + inp.j + ' × 3 = ' + (inp.j * 3) + '，当前 ' + (inp.vp + inp.vn) + '。' };
     }
     if (inp.vp > inp.vn) return { ok: true, side: 'pos', tie: false };
     if (inp.vn > inp.vp) return { ok: true, side: 'neg', tie: false };
@@ -6138,32 +6558,99 @@ SR.FORMULAS = [
     };
   }
 
+  function idlePreview(message, done) {
+    var box = $('preview');
+    if (done && done.length) {
+      box.innerHTML = '<div class="preview-idle"><p class="idle-title">还没填完</p>' +
+        '<ul class="idle-list">' + done.map(function (d) {
+          return '<li class="' + (d.ok ? 'is-done' : '') + '">' + d.text + '</li>';
+        }).join('') + '</ul>' +
+        '<p class="idle-note">' + esc(message) + '</p></div>';
+    } else {
+      box.innerHTML = '<div class="preview-idle"><p class="idle-title">结算过程会显示在这里</p>' +
+        '<p class="idle-note">' + esc(message) + '</p></div>';
+    }
+  }
+
   function updatePreview() {
     var inp = currentInput();
     var box = $('preview');
-    var decided = decideWinner(inp);
     var hint = $('vote-hint');
+    var btn = $('btn-settle');
+
+    var steps = [
+      { ok: Boolean(inp.posId && inp.negId), text: '选择正方与反方' },
+      { ok: inp.j != null && inp.j >= 1, text: '选择评委人数' },
+      { ok: inp.vp != null && inp.vn != null, text: '填入双方得票' },
+      { ok: inp.sumPos > 0 || inp.sumNeg > 0, text: '打分（分数票，用于平票破平）' }
+    ];
+
+    /* 1) 还没选双方 */
+    if (!inp.posId || !inp.negId) {
+      hint.className = 'hint-line';
+      hint.textContent = '先选比赛（或手动选双方），再填评委与得票。';
+      btn.disabled = true;
+      idlePreview('选了双方之后，这里会实时显示 S / E / K / Δ / D / 保底 / 连胜的完整计算。', steps);
+      return;
+    }
+    if (inp.posId === inp.negId) {
+      hint.className = 'hint-line is-bad';
+      hint.textContent = '正方和反方不能是同一个人。';
+      btn.disabled = true;
+      idlePreview('换一个人吧。', steps);
+      return;
+    }
+
+    /* 2) 评委人数或得票还没填 */
+    if (inp.j == null || inp.j < 1) {
+      hint.className = 'hint-line';
+      hint.textContent = '请选择评委人数。';
+      btn.disabled = true;
+      idlePreview('选好评委人数后，下面会出现每位评委的打分卡。', steps);
+      return;
+    }
+    if (inp.vp == null || inp.vn == null) {
+      hint.className = 'hint-line';
+      hint.textContent = '请填入双方的得票数，合计应为 N = ' + (inp.j * 3) + '。';
+      btn.disabled = true;
+      idlePreview('填完得票就能算出胜负。', steps);
+      return;
+    }
+
+    var decided = decideWinner(inp);
 
     if (decided.ok) {
+      hint.className = 'hint-line is-ok';
       hint.textContent = '有效票型（N = ' + (inp.j * 3) + '）。' +
         (decided.tie ? '平票，由分数票 ' + inp.sumPos.toFixed(1) + ' : ' + inp.sumNeg.toFixed(1) + ' 破平，' : '') +
         '胜方：' + (decided.side === 'pos' ? '正方' : '反方') + '。';
-      hint.className = 'hint-line is-ok';
     } else {
-      hint.textContent = decided.error;
       hint.className = 'hint-line is-bad';
+      hint.textContent = decided.error;
     }
 
     if (!decided.ok) {
-      box.innerHTML = '<div class="preview-empty"><p class="empty-ico">⚠</p><p>' + esc(decided.error) + '</p></div>';
+      btn.disabled = true;
+      idlePreview(decided.error, steps);
       return;
     }
 
     var st = buildSettlement(inp, decided);
     if (!st.ok) {
-      box.innerHTML = '<div class="preview-empty"><p class="empty-ico">⚠</p><p>' + esc(st.error) + '</p></div>';
+      btn.disabled = true;
+      idlePreview(st.error, steps);
       return;
     }
+
+    /* 裁定理由校验 */
+    if ((inp.adjP || inp.adjN) && !inp.adjNote) {
+      btn.disabled = true;
+      idlePreview('用了裁判长微调，就要填裁定理由。', steps);
+      return;
+    }
+
+    btn.disabled = false;
+    btn.textContent = inp.legacy ? '存档（不计入排名）' : '结算并更新排名';
 
     var r = st.res;
     var wBefore = r.tierW;
@@ -6244,6 +6731,24 @@ SR.FORMULAS = [
     return '<div class="pv-kv"><span class="pv-k">' + esc(k) + '</span><span class="pv-v">' + v + '</span></div>';
   }
 
+  /* 结算完成后清空表单，回到「一开始什么都不填」的状态 */
+  function resetResultForm() {
+    $('res-match').value = '';
+    $('res-pos').value = '';
+    $('res-neg').value = '';
+    $('res-j').value = '';
+    ['res-vp', 'res-vn', 'res-pp', 'res-pn', 'res-dp', 'res-dn', 'res-adjp', 'res-adjn', 'res-adjnote']
+      .forEach(function (id) { $(id).value = ''; });
+    $('res-cat').value = '';
+    $('res-defense-on').checked = false;
+    $('defense-row').hidden = true;
+    $('res-legacy').checked = false;
+    $('res-msg').textContent = '';
+    scoreState.judges = [];
+    scoreState.judge = 0;
+    $('btn-settle').textContent = '结算并更新排名';
+  }
+
   $('btn-settle').addEventListener('click', function () {
     var inp = currentInput();
     var msg = $('res-msg');
@@ -6285,6 +6790,8 @@ SR.FORMULAS = [
       adjust: { win: decided.side === 'pos' ? inp.adjP : inp.adjN, lose: decided.side === 'pos' ? inp.adjN : inp.adjP, note: inp.adjNote },
       cat: inp.cat,
       cxDuel: st.cxDuel,
+      applied: !inp.legacy,
+      legacyNote: inp.legacy ? '赛前已结束 · 已计入赛季初积分' : '',
       preview: {
         dwTotal: st.res.dwTotal,
         dlTotal: st.res.dlTotal,
@@ -6321,7 +6828,9 @@ SR.FORMULAS = [
     }
 
     showResultDetail(result.id);
+    resetResultForm();
     renderAll();
+    toast(inp.legacy ? '已存档（不计入排名）' : '已结算，排名已更新');
   });
 
   /* ------------------------------------------------------------------ */
@@ -6334,10 +6843,38 @@ SR.FORMULAS = [
     var pv = r.preview || {};
     var winRow = rowById(r.winnerId);
     var loseRow = rowById(r.loserId);
+    var isLegacy = r.applied === false;
+
+    var formulaRows = isLegacy ? '' :
+      dRow('S', (pv.sw || 0).toFixed(4) + ' / ' + (pv.sl || 0).toFixed(4), '胜方 / 负方') +
+      dRow('E', (pv.ew || 0).toFixed(4) + ' / ' + (pv.el || 0).toFixed(4), '胜方 / 负方') +
+      dRow('K', (pv.kw || '—') + ' / ' + (pv.kl || '—'), '按赛前段位') +
+      dRow('同对手', '第 ' + (pv.nth || 1) + ' 次', 'D = ' + (pv.d != null ? pv.d.toFixed(2) : '—')) +
+      dRow('连胜系数 B', pv.b != null ? pv.b.toFixed(2) : '—', '本场胜后连胜 ' + (winRow ? winRow.streak : '—')) +
+      dRow('优异表现', (r.pWin || 0).toFixed(1) + ' / ' + (r.pLose || 0).toFixed(1), '胜方 / 负方') +
+      (r.defense && r.defense.enabled
+        ? dRow('攻防票', r.defense.winVotes + ' : ' + r.defense.loseVotes, '单独结算，不参与赛果')
+        : '') +
+      (r.adjust && (r.adjust.win || r.adjust.lose)
+        ? dRow('裁判长裁定', signed(r.adjust.win) + ' / ' + signed(r.adjust.lose), esc(r.adjust.note || ''))
+        : '');
+
+    var finalBlock = isLegacy
+      ? '<div class="detail-final">' +
+        '<div class="d-final-row"><span class="d-final-name">' + esc(nameOf(r.winnerId)) + '</span>' +
+        '<span class="pv-tag win">胜</span><span class="d-final-elo">' + esc(r.legacyNote || '已计入赛季初积分') + '</span></div>' +
+        '<div class="d-final-row"><span class="d-final-name">' + esc(nameOf(r.loserId)) + '</span>' +
+        '<span class="pv-tag lose">负</span><span class="d-final-elo">本场不计入排名</span></div>' +
+        '</div>'
+      : '<div class="detail-final">' +
+        detailFinal(nameOf(r.winnerId), '胜', pv.rwBefore, pv.rwNew, pv.dwTotal, pv.tierW, pv.tierW2) +
+        detailFinal(nameOf(r.loserId), '负', pv.rlBefore, pv.rlNew, pv.dlTotal, pv.tierL, pv.tierL2) +
+        '</div>';
 
     openModal({
-      title: '单场结算明细',
+      title: isLegacy ? '赛前战绩明细' : '单场结算明细',
       body:
+        (isLegacy ? '<p class="detail-note detail-banner">这场在系统建立前已结束，赛果只做存档，<strong>不计入排名</strong>——你提供的赛季初积分里已经算过它。</p>' : '') +
         '<div class="detail-head">' +
         '<span class="detail-win">' + esc(nameOf(r.winnerId)) + '</span>' +
         '<span class="detail-vs">胜</span>' +
@@ -6346,28 +6883,14 @@ SR.FORMULAS = [
         '<div class="detail-grid">' +
         dRow('票型', r.vp + ' : ' + r.vn + (r.tieBroken ? ' · 平票破平' : ''), '评委 ' + r.j + ' 人 · N = ' + (r.j * 3)) +
         dRow('分数票', (r.scorePos || 0).toFixed(1) + ' : ' + (r.scoreNeg || 0).toFixed(1), '满分 ' + (r.j * 100)) +
-        dRow('S', (pv.sw || 0).toFixed(4) + ' / ' + (pv.sl || 0).toFixed(4), '胜方 / 负方') +
-        dRow('E', (pv.ew || 0).toFixed(4) + ' / ' + (pv.el || 0).toFixed(4), '胜方 / 负方') +
-        dRow('K', (pv.kw || '—') + ' / ' + (pv.kl || '—'), '按赛前段位') +
-        dRow('同对手', '第 ' + (pv.nth || 1) + ' 次', 'D = ' + (pv.d != null ? pv.d.toFixed(2) : '—')) +
-        dRow('连胜系数 B', pv.b != null ? pv.b.toFixed(2) : '—', '本场胜后连胜 ' + (winRow ? winRow.streak : '—')) +
-        dRow('优异表现', (r.pWin || 0).toFixed(1) + ' / ' + (r.pLose || 0).toFixed(1), '胜方 / 负方') +
-        (r.defense && r.defense.enabled
-          ? dRow('攻防票', r.defense.winVotes + ' : ' + r.defense.loseVotes, '单独结算，不参与赛果')
-          : '') +
-        (r.adjust && (r.adjust.win || r.adjust.lose)
-          ? dRow('裁判长裁定', signed(r.adjust.win) + ' / ' + signed(r.adjust.lose), esc(r.adjust.note || ''))
-          : '') +
+        formulaRows +
         '</div>' +
-        '<div class="detail-final">' +
-        detailFinal(nameOf(r.winnerId), '胜', pv.rwBefore, pv.rwNew, pv.dwTotal, pv.tierW, pv.tierW2) +
-        detailFinal(nameOf(r.loserId), '负', pv.rlBefore, pv.rlNew, pv.dlTotal, pv.tierL, pv.tierL2) +
-        '</div>' +
+        finalBlock +
         (r.cat ? '<p class="detail-note">辩题分类：' + catName(r.cat) + '</p>' : '') +
         (winRow && loseRow ? '<p class="detail-note">当前：' + esc(nameOf(r.winnerId)) + ' ' + elo2(winRow.elo) + '（' + winRow.tier.name + '）· ' +
           esc(nameOf(r.loserId)) + ' ' + elo2(loseRow.elo) + '（' + loseRow.tier.name + '）</p>' : ''),
       foot: '<button class="modal-btn" type="button" data-ok>关闭</button>' +
-        '<button class="modal-btn danger" type="button" data-undo="' + r.id + '">撤销这场结算</button>'
+        '<button class="modal-btn danger" type="button" data-undo="' + r.id + '">撤销这条记录</button>'
     });
 
     $('modal-foot').querySelector('[data-ok]').addEventListener('click', closeModal);
@@ -6404,9 +6927,11 @@ SR.FORMULAS = [
     });
   }
 
-  function renderHistory() {
+  function renderRecord() {
     var list = DB.results.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-    $('history-count').textContent = '共 ' + list.length + ' 场已结算' +
+    var legacyCount = list.filter(function (r) { return r.applied === false; }).length;
+    $('history-count').textContent = '共 ' + list.length + ' 场记录' +
+      (legacyCount ? '（其中 ' + legacyCount + ' 场为赛前战绩，不计入排名）' : '') +
       (list.length ? ' · 最近：' + new Date(list[0].at).toLocaleString('zh-CN') : '');
 
     var droppedBox = '';
@@ -6426,25 +6951,29 @@ SR.FORMULAS = [
 
     $('history-list').innerHTML = droppedBox + list.map(function (r) {
       var pv = r.preview || {};
+      var isLegacy = r.applied === false;
       var date = new Date(r.at);
-      return '<div class="hcard">' +
+      return '<div class="hcard ' + (isLegacy ? 'is-legacy' : '') + '">' +
         '<div class="hcard-top">' +
         '<span class="hcard-date">' + date.getFullYear() + '/' + (date.getMonth() + 1) + '/' + date.getDate() +
         ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0') + '</span>' +
         '<span class="hcard-vote">票型 ' + r.vp + ':' + r.vn + ' · 评委 ' + r.j + ' 人' + (r.tieBroken ? ' · 破平' : '') + '</span>' +
         (r.cat ? '<span class="hcard-cat">' + catName(r.cat) + '</span>' : '') +
+        (isLegacy ? '<span class="hcard-cat is-legacy">赛前战绩 · 不计入排名</span>' : '') +
         '</div>' +
         '<div class="hcard-body">' +
         '<span class="hcard-who win">' + esc(nameOf(r.winnerId)) + '<em>胜</em></span>' +
-        '<span class="hcard-elo">' + signed(pv.dwTotal) + '</span>' +
+        (isLegacy ? '<span class="hcard-elo muted">—</span>' : '<span class="hcard-elo">' + signed(pv.dwTotal) + '</span>') +
         '<span class="hcard-vs">vs</span>' +
         '<span class="hcard-who lose">' + esc(nameOf(r.loserId)) + '<em>负</em></span>' +
-        '<span class="hcard-elo down">' + signed(pv.dlTotal) + '</span>' +
+        (isLegacy ? '<span class="hcard-elo muted">—</span>' : '<span class="hcard-elo down">' + signed(pv.dlTotal) + '</span>') +
         '</div>' +
         '<div class="hcard-foot">' +
-        '<span class="hcard-mini">' + (pv.rwBefore != null ? elo2(pv.rwBefore) + ' → ' + elo2(pv.rwNew) : '') + '</span>' +
-        '<span class="hcard-mini">' + (pv.rlBefore != null ? elo2(pv.rlBefore) + ' → ' + elo2(pv.rlNew) : '') + '</span>' +
-        '<span class="hcard-mini">D ' + (pv.d != null ? pv.d.toFixed(2) : '—') + ' · B ' + (pv.b != null ? pv.b.toFixed(2) : '—') + '</span>' +
+        '<span class="hcard-mini">' + (r.scorePos != null ? r.scorePos.toFixed(1) + ' : ' + r.scoreNeg.toFixed(1) : '') + '</span>' +
+        (isLegacy ? '' : '<span class="hcard-mini">' + (pv.rwBefore != null ? elo2(pv.rwBefore) + ' → ' + elo2(pv.rwNew) : '') + '</span>') +
+        (isLegacy ? '' : '<span class="hcard-mini">' + (pv.rlBefore != null ? elo2(pv.rlBefore) + ' → ' + elo2(pv.rlNew) : '') + '</span>') +
+        (isLegacy ? '' : '<span class="hcard-mini">D ' + (pv.d != null ? pv.d.toFixed(2) : '—') + ' · B ' + (pv.b != null ? pv.b.toFixed(2) : '—') + '</span>') +
+        (isLegacy && r.legacyNote ? '<span class="hcard-mini">' + esc(r.legacyNote) + '</span>' : '') +
         '<button class="mini" type="button" data-detail="' + r.id + '">明细</button>' +
         '<button class="mini mini-danger" type="button" data-undo-id="' + r.id + '">撤销</button>' +
         '</div>' +
@@ -6524,8 +7053,7 @@ SR.FORMULAS = [
     topics: renderTopics,
     board: renderBoard,
     schedule: renderSchedule,
-    result: renderResult,
-    history: renderHistory
+    result: renderResult
   };
 
   function renderAll() {

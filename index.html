@@ -3910,7 +3910,7 @@ body.has-players .side-en {
         <div class="hero-copy">
           <p class="hero-kicker">SHENREN CUP · SEASON <span id="hero-season">S1</span></p>
           <h1 class="hero-title">神人杯<em>1v1 天梯积分赛</em></h1>
-          <p class="hero-sub">正方立论·申论 → 反方质询 → 反方立论·申论 → 正方质询 → 对辩 → 结辩准备 → 结辩。非零和 Elo 制，段位实时升降。</p>
+          <p class="hero-sub">正方立论 → 反方质询 → 反方立论 → 正方质询 → 两轮申论 → 对辩 → 缓冲 → 结辩。非零和 Elo 制，段位实时升降。</p>
           <div class="hero-actions">
             <button class="btn-sun" data-go="timer" type="button">开始计时</button>
             <button class="btn-paper" data-go="result" type="button">录入赛果</button>
@@ -4375,7 +4375,7 @@ body.has-players .side-en {
 <input type="file" id="file-import" accept="application/json,.json" hidden>
 
 <script>
-﻿/* ============================================================
+/* ============================================================
    神人杯 1v1 天梯积分赛 · 静态数据
    来源：《一对一辩论赛赛事章程》+《1v1 辩论赛积分计算办法（更新版 2026-12-13）》
    ============================================================ */
@@ -4437,16 +4437,16 @@ SR.RUBRIC = {
 SR.FORMATS = {
   standard: {
     name: '主赛制',
-    note: '正赛 / 排位赛默认赛制。正方立论+申论 → 反方质询 → 反方立论+申论 → 正方质询 → 对辩 → 结辩准备 → 结辩。',
+    note: '正赛 / 排位赛默认赛制。正方立论 → 反方质询正方 → 反方立论 → 正方质询反方 → 正方二次申论 → 反方二次申论 → 一对一对辩 → 缓冲时间 → 反方结辩 → 正方结辩。',
     stages: [
       { name: '正方立论',     time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方立论 · 3:00',                   role: { pos: '正方立论', neg: '本环节不发言' } },
-      { name: '正方二次申论', short: '正方申论', time: { pos: 120, neg: 0   }, first: 'pos', hint: '正方二次申论 · 2:00',               role: { pos: '正方申论', neg: '本环节不发言' } },
       { name: '反方质询正方', short: '反方质询', time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',     role: { pos: '正方应答', neg: '反方质询' } },
       { name: '反方立论',     time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方立论 · 3:00',                   role: { pos: '本环节不发言', neg: '反方立论' } },
-      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 120 }, first: 'neg', hint: '反方二次申论 · 2:00',               role: { pos: '本环节不发言', neg: '反方申论' } },
       { name: '正方质询反方', short: '正方质询', time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',     role: { pos: '正方质询', neg: '反方应答' } },
+      { name: '正方二次申论', short: '正方申论', time: { pos: 120, neg: 0   }, first: 'pos', hint: '正方二次申论 · 2:00',               role: { pos: '正方申论', neg: '本环节不发言' } },
+      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 120 }, first: 'neg', hint: '反方二次申论 · 2:00',               role: { pos: '本环节不发言', neg: '反方申论' } },
       { name: '一对一对辩',   short: '一对一',   time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 按「换边」即时交接', role: { pos: '对辩', neg: '对辩' } },
-      { name: '结辩准备',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',            role: { pos: '准备结辩', neg: '准备结辩' } },
+      { name: '缓冲时间',     short: '缓冲',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',          role: { pos: '准备结辩', neg: '准备结辩' } },
       { name: '反方结辩',     time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方先结辩 · 3:00',                 role: { pos: '本环节不发言', neg: '反方结辩' } },
       { name: '正方结辩',     time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方后结辩 · 3:00',                 role: { pos: '正方结辩', neg: '本环节不发言' } }
     ]
@@ -4456,13 +4456,13 @@ SR.FORMATS = {
     note: '顶级或以上赛事采用。主陈词 4:00、二次申论 3:00，环节顺序与主赛制一致，结辩仍为反方先。',
     stages: [
       { name: '正方主陈词',   short: '正方陈词', time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方主陈词（主结/立论）· 4:00',     role: { pos: '正方主陈词', neg: '本环节不发言' } },
-      { name: '正方二次申论', short: '正方申论', time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方二次申论 · 3:00',                 role: { pos: '正方申论', neg: '本环节不发言' } },
       { name: '反方质询正方', short: '反方质询', time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',       role: { pos: '正方应答', neg: '反方质询' } },
       { name: '反方主陈词',   short: '反方陈词', time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方主陈词（主结/立论）· 4:00',     role: { pos: '本环节不发言', neg: '反方主陈词' } },
-      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方二次申论 · 3:00',                 role: { pos: '本环节不发言', neg: '反方申论' } },
       { name: '正方质询反方', short: '正方质询', time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',       role: { pos: '正方质询', neg: '反方应答' } },
+      { name: '正方二次申论', short: '正方申论', time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方二次申论 · 3:00',                 role: { pos: '正方申论', neg: '本环节不发言' } },
+      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方二次申论 · 3:00',                 role: { pos: '本环节不发言', neg: '反方申论' } },
       { name: '一对一对辩',   short: '一对一',   time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 不得借用对方时间', role: { pos: '对辩', neg: '对辩' } },
-      { name: '结辩准备',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',              role: { pos: '准备结辩', neg: '准备结辩' } },
+      { name: '缓冲时间',     short: '缓冲',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',            role: { pos: '准备结辩', neg: '准备结辩' } },
       { name: '反方结辩',     time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方先结辩 · 4:00',                 role: { pos: '本环节不发言', neg: '反方结辩' } },
       { name: '正方结辩',     time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方后结辩 · 4:00',                 role: { pos: '正方结辩', neg: '本环节不发言' } }
     ]
@@ -4471,10 +4471,11 @@ SR.FORMATS = {
 
 /* ---------- 各赛制要点（赛制页 / 计时器弹窗共用）---------- */
 SR.FORMAT_POINTS = [
-  '顺序：<strong>正方立论 → 正方二次申论 → 反方质询正方 → 反方立论 → 反方二次申论 → 正方质询反方 → 一对一对辩 → 结辩准备 → 结辩</strong>。',
-  '每方<strong>讲完立论和二次申论，紧接着由对方质询</strong>（正方说完反方质询，反方说完正方质询）。',
+  '顺序：<strong>正方立论 → 反方质询正方 → 反方立论 → 正方质询反方 → 正方二次申论 → 反方二次申论 → 一对一对辩 → 缓冲时间 → 反方结辩 → 正方结辩</strong>。',
+  '每方<strong>立论结束后，立即由对方质询</strong>（正方立论完由反方质询，反方立论完由正方质询）。',
+  '两轮质询结束后，双方各作一次二次申论（正方先、反方后）。',
   '一对一对辩双方各 1 分 30 秒，<strong>不得借用对方时间</strong>。',
-  '结辩前有 <strong>2 分钟缓冲（结辩准备）</strong>，双方共用一个倒计时，用来整理思路。',
+  '结辩前有 <strong>2 分钟缓冲时间</strong>，双方共用一个倒计时，用来整理思路。',
   '结辩固定：<strong>反方先结辩，正方后结辩</strong>。',
   '双边计时，时间到即停；单方环节只有一方有钟。'
 ];
@@ -5576,7 +5577,7 @@ SR.FORMULAS = [
       html += formatTable(SR.FORMATS.full);
       html += '<div class="panel"><div class="panel-head"><h2>与主赛制的差别</h2></div><ul class="list">' +
         '<li>主陈词 <strong>4:00</strong>（主赛制为立论 3:00），二次申论 <strong>3:00</strong>（主赛制 2:00）。</li>' +
-        '<li>环节顺序与主赛制一致：各方讲完主陈词和申论，由对方质询；结辩前同样有 2 分钟缓冲。</li>' +
+        '<li>环节顺序与主赛制一致：每方主陈词后由对方质询，结辩前同样有 2 分钟缓冲。</li>' +
         '<li>结辩同为 4:00，仍由反方先结辩。</li>' +
         '<li>仅顶级或以上赛事采用。</li>' +
         '</ul></div>';
@@ -7647,7 +7648,7 @@ SR.FORMULAS = [
       ? '神人杯 · 本场结束'
       : '第 ' + (state.stage + 1) + ' / ' + stages.length + ' 环节 · ' + stageTag(stage);
     el.stageHint.textContent = state.ended ? '按「再来一场」重新开始' : stage.hint;
-    el.duelChip.textContent = isBreak ? '⏸ 结辩准备 · 双方共用 2:00' : '⇄ 对辩 · 换边即时交接';
+    el.duelChip.textContent = isBreak ? '⏸ 缓冲时间 · 双方共用 2:00' : '⇄ 对辩 · 换边即时交接';
     el.duelChip.classList.toggle('is-on', (Boolean(stage.duel) || isBreak) && !state.ended);
     el.switchBtn.classList.toggle('hot', Boolean(stage.duel) && !state.ended);
     el.app.classList.toggle('is-break', isBreak && !state.ended);
@@ -7782,8 +7783,8 @@ SR.FORMULAS = [
         '<tbody>' + rows + '</tbody></table></div>' +
         '<ul class="rule-notes">' +
         '<li>' + SR.FORMATS[format].note + '</li>' +
-        '<li>每方讲完立论与二次申论后，<strong>由对方质询</strong>。</li>' +
-        '<li>结辩前有 <strong>2 分钟结辩准备</strong>，双方共用一个倒计时。</li>' +
+        '<li>每方<strong>立论结束后立即由对方质询</strong>；两轮质询后各作一次二次申论。</li>' +
+        '<li>结辩前有 <strong>2 分钟缓冲时间</strong>，双方共用一个倒计时。</li>' +
         '<li>结辩固定：<strong>反方先结辩，正方后结辩</strong>。</li>' +
         '<li>双边计时，时间到即停；一对一对辩按「换边」即时交接。</li>' +
         '<li>表中「—」表示该方在这一环节不发言、不计时。</li>' +

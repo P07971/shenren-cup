@@ -2545,6 +2545,27 @@ select.input {
   font-weight: 700;
 }
 
+/* 结辩准备（缓冲）行 */
+.table tr.is-break td {
+  background: rgba(246, 227, 196, 0.34);
+}
+
+.table tr.is-break:hover td {
+  background: rgba(246, 227, 196, 0.46);
+}
+
+.tag-break {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(176, 118, 28, 0.16);
+  color: #8a5a12;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+
 /* 段位分布 */
 .tier-bars {
   display: flex;
@@ -3688,7 +3709,17 @@ select.input {
 /* 9 个环节的环节条：按内容宽度排，窄屏横向滚动 */
 .timer-screen .step {
   flex: 0 0 auto;
-  min-width: 118px;
+  min-width: 112px;
+  padding: 9px 11px;
+  gap: 7px;
+}
+
+.timer-screen .step.is-break-step {
+  background: rgba(246, 227, 196, 0.34);
+}
+
+.timer-screen .step.is-break-step .step-name {
+  color: #8a5a12;
 }
 
 .t-topbar {
@@ -3879,7 +3910,7 @@ body.has-players .side-en {
         <div class="hero-copy">
           <p class="hero-kicker">SHENREN CUP · SEASON <span id="hero-season">S1</span></p>
           <h1 class="hero-title">神人杯<em>1v1 天梯积分赛</em></h1>
-          <p class="hero-sub">立论 · 质询 · 二次申论 · 一对一 · 结辩 —— 非零和 Elo 制，段位实时升降。</p>
+          <p class="hero-sub">正方立论·申论 → 反方质询 → 反方立论·申论 → 正方质询 → 对辩 → 结辩准备 → 结辩。非零和 Elo 制，段位实时升降。</p>
           <div class="hero-actions">
             <button class="btn-sun" data-go="timer" type="button">开始计时</button>
             <button class="btn-paper" data-go="result" type="button">录入赛果</button>
@@ -4344,7 +4375,7 @@ body.has-players .side-en {
 <input type="file" id="file-import" accept="application/json,.json" hidden>
 
 <script>
-/* ============================================================
+﻿/* ============================================================
    神人杯 1v1 天梯积分赛 · 静态数据
    来源：《一对一辩论赛赛事章程》+《1v1 辩论赛积分计算办法（更新版 2026-12-13）》
    ============================================================ */
@@ -4397,39 +4428,56 @@ SR.RUBRIC = {
   ]
 };
 
-/* ---------- 赛制（章程 第二章）---------- */
+/* ---------- 赛制（章程 第二章 + 赛事组修订）----------
+   顺序：正方立论 → 正方二次申论 → 反方质询正方
+         → 反方立论 → 反方二次申论 → 正方质询反方
+         → 一对一对辩 → 结辩准备（2:00 缓冲）→ 反方结辩 → 正方结辩
+   每方「立论 + 申论」讲完，紧接着由对方质询。
+   break: true 表示双方共用一个倒计时（同步走）。            */
 SR.FORMATS = {
   standard: {
     name: '主赛制',
-    note: '正赛 / 排位赛默认赛制。顺序：立论 → 质询 → 二次申论 → 一对一对辩 → 结辩，正反交替。',
+    note: '正赛 / 排位赛默认赛制。正方立论+申论 → 反方质询 → 反方立论+申论 → 正方质询 → 对辩 → 结辩准备 → 结辩。',
     stages: [
-      { name: '正方立论',       time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方立论 · 3:00',                 role: { pos: '正方立论', neg: '本环节不发言' } },
-      { name: '反方立论',       time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方立论 · 3:00',                 role: { pos: '本环节不发言', neg: '反方立论' } },
-      { name: '质询①正问反',    time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',   role: { pos: '正方质询', neg: '反方应答' } },
-      { name: '质询②反问正',    time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',   role: { pos: '正方应答', neg: '反方质询' } },
-      { name: '正方二次申论',   time: { pos: 120, neg: 0   }, first: 'pos', hint: '正方二次申论 · 2:00',             role: { pos: '正方申论', neg: '本环节不发言' } },
-      { name: '反方二次申论',   time: { pos: 0,   neg: 120 }, first: 'neg', hint: '反方二次申论 · 2:00',             role: { pos: '本环节不发言', neg: '反方申论' } },
-      { name: '一对一对辩',     time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 按「换边」即时交接', role: { pos: '对辩', neg: '对辩' } },
-      { name: '反方结辩',       time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方先结辩 · 3:00',               role: { pos: '本环节不发言', neg: '反方结辩' } },
-      { name: '正方结辩',       time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方后结辩 · 3:00',               role: { pos: '正方结辩', neg: '本环节不发言' } }
+      { name: '正方立论',     time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方立论 · 3:00',                   role: { pos: '正方立论', neg: '本环节不发言' } },
+      { name: '正方二次申论', short: '正方申论', time: { pos: 120, neg: 0   }, first: 'pos', hint: '正方二次申论 · 2:00',               role: { pos: '正方申论', neg: '本环节不发言' } },
+      { name: '反方质询正方', short: '反方质询', time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',     role: { pos: '正方应答', neg: '反方质询' } },
+      { name: '反方立论',     time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方立论 · 3:00',                   role: { pos: '本环节不发言', neg: '反方立论' } },
+      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 120 }, first: 'neg', hint: '反方二次申论 · 2:00',               role: { pos: '本环节不发言', neg: '反方申论' } },
+      { name: '正方质询反方', short: '正方质询', time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',     role: { pos: '正方质询', neg: '反方应答' } },
+      { name: '一对一对辩',   short: '一对一',   time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 按「换边」即时交接', role: { pos: '对辩', neg: '对辩' } },
+      { name: '结辩准备',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',            role: { pos: '准备结辩', neg: '准备结辩' } },
+      { name: '反方结辩',     time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方先结辩 · 3:00',                 role: { pos: '本环节不发言', neg: '反方结辩' } },
+      { name: '正方结辩',     time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方后结辩 · 3:00',                 role: { pos: '正方结辩', neg: '本环节不发言' } }
     ]
   },
   full: {
     name: '完整赛制',
-    note: '顶级或以上赛事采用。主陈词 4:00、二次申论 3:00，结辩仍为反方先。',
+    note: '顶级或以上赛事采用。主陈词 4:00、二次申论 3:00，环节顺序与主赛制一致，结辩仍为反方先。',
     stages: [
-      { name: '正方主陈词',     time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方主陈词（主结/立论）· 4:00',   role: { pos: '正方主陈词', neg: '本环节不发言' } },
-      { name: '反方主陈词',     time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方主陈词（主结/立论）· 4:00',   role: { pos: '本环节不发言', neg: '反方主陈词' } },
-      { name: '正方二次申论',   time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方二次申论 · 3:00',             role: { pos: '正方申论', neg: '本环节不发言' } },
-      { name: '反方二次申论',   time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方二次申论 · 3:00',             role: { pos: '本环节不发言', neg: '反方申论' } },
-      { name: '质询①正问反',    time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',   role: { pos: '正方质询', neg: '反方应答' } },
-      { name: '质询②反问正',    time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',   role: { pos: '正方应答', neg: '反方质询' } },
-      { name: '一对一对辩',     time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 不得借用对方时间', role: { pos: '对辩', neg: '对辩' } },
-      { name: '反方结辩',       time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方先结辩 · 4:00',               role: { pos: '本环节不发言', neg: '反方结辩' } },
-      { name: '正方结辩',       time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方后结辩 · 4:00',               role: { pos: '正方结辩', neg: '本环节不发言' } }
+      { name: '正方主陈词',   short: '正方陈词', time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方主陈词（主结/立论）· 4:00',     role: { pos: '正方主陈词', neg: '本环节不发言' } },
+      { name: '正方二次申论', short: '正方申论', time: { pos: 180, neg: 0   }, first: 'pos', hint: '正方二次申论 · 3:00',                 role: { pos: '正方申论', neg: '本环节不发言' } },
+      { name: '反方质询正方', short: '反方质询', time: { pos: 120, neg: 120 }, first: 'neg', hint: '反方质询 · 正方应答 · 双边计时',       role: { pos: '正方应答', neg: '反方质询' } },
+      { name: '反方主陈词',   short: '反方陈词', time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方主陈词（主结/立论）· 4:00',     role: { pos: '本环节不发言', neg: '反方主陈词' } },
+      { name: '反方二次申论', short: '反方申论', time: { pos: 0,   neg: 180 }, first: 'neg', hint: '反方二次申论 · 3:00',                 role: { pos: '本环节不发言', neg: '反方申论' } },
+      { name: '正方质询反方', short: '正方质询', time: { pos: 120, neg: 120 }, first: 'pos', hint: '正方质询 · 反方应答 · 双边计时',       role: { pos: '正方质询', neg: '反方应答' } },
+      { name: '一对一对辩',   short: '一对一',   time: { pos: 90,  neg: 90  }, first: 'pos', duel: true, hint: '双方各 1:30 · 不得借用对方时间', role: { pos: '对辩', neg: '对辩' } },
+      { name: '结辩准备',     time: { pos: 120, neg: 120 }, break: true, hint: '双方准备结辩 · 2:00 缓冲',              role: { pos: '准备结辩', neg: '准备结辩' } },
+      { name: '反方结辩',     time: { pos: 0,   neg: 240 }, first: 'neg', hint: '反方先结辩 · 4:00',                 role: { pos: '本环节不发言', neg: '反方结辩' } },
+      { name: '正方结辩',     time: { pos: 240, neg: 0   }, first: 'pos', hint: '正方后结辩 · 4:00',                 role: { pos: '正方结辩', neg: '本环节不发言' } }
     ]
   }
 };
+
+/* ---------- 各赛制要点（赛制页 / 计时器弹窗共用）---------- */
+SR.FORMAT_POINTS = [
+  '顺序：<strong>正方立论 → 正方二次申论 → 反方质询正方 → 反方立论 → 反方二次申论 → 正方质询反方 → 一对一对辩 → 结辩准备 → 结辩</strong>。',
+  '每方<strong>讲完立论和二次申论，紧接着由对方质询</strong>（正方说完反方质询，反方说完正方质询）。',
+  '一对一对辩双方各 1 分 30 秒，<strong>不得借用对方时间</strong>。',
+  '结辩前有 <strong>2 分钟缓冲（结辩准备）</strong>，双方共用一个倒计时，用来整理思路。',
+  '结辩固定：<strong>反方先结辩，正方后结辩</strong>。',
+  '双边计时，时间到即停；单方环节只有一方有钟。'
+];
 
 /* ---------- 辩题库（46 题，三类）---------- */
 SR.TOPIC_CATS = [
@@ -5477,23 +5525,34 @@ SR.FORMULAS = [
       var pos = s.time.pos > 0 ? dur(s.time.pos) : '—';
       var neg = s.time.neg > 0 ? dur(s.time.neg) : '—';
       var both = s.time.pos > 0 && s.time.neg > 0;
-      return '<tr>' +
+      var mode = s.break ? '同步倒计时' : both ? '双边计时' : '单边计时';
+      return '<tr class="' + (s.break ? 'is-break' : '') + '">' +
         '<td class="num">' + (i + 1) + '</td>' +
-        '<td class="strong">' + esc(s.name) + '</td>' +
+        '<td class="strong">' + esc(s.name) + (s.break ? ' <span class="tag-break">缓冲</span>' : '') + '</td>' +
         '<td class="pos-col">' + pos + '</td>' +
         '<td class="neg-col">' + neg + '</td>' +
-        '<td>' + (both ? '双边计时' : '单边计时') + '</td>' +
+        '<td>' + mode + '</td>' +
         '<td class="muted">' + esc(s.hint) + '</td>' +
         '</tr>';
     }).join('');
 
     return '<div class="panel panel-flush">' +
-      '<div class="panel-head"><h2>' + esc(fmt.name) + ' · 9 环节</h2></div>' +
+      '<div class="panel-head"><h2>' + esc(fmt.name) + ' · ' + fmt.stages.length + ' 环节</h2>' +
+      '<span class="panel-note">总时长 ' + totalMinutes(fmt) + '</span></div>' +
       '<div class="table-wrap"><table class="table">' +
       '<thead><tr><th class="num">#</th><th>环节</th><th class="pos-col">正方</th><th class="neg-col">反方</th><th>计时方式</th><th>说明</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="panel-foot">' + esc(fmt.note) + ' 结辩固定反方先、正方后；双边计时，时间到即停。</p>' +
       '</div>';
+  }
+
+  function totalMinutes(fmt) {
+    var sec = fmt.stages.reduce(function (a, s) {
+      return a + Math.max(s.time.pos, s.time.neg);
+    }, 0);
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ' 分' + (s ? ' ' + s + ' 秒' : '钟');
   }
 
   function dur(sec) {
@@ -5509,19 +5568,15 @@ SR.FORMULAS = [
     if (rulesTab === 'flow') {
       html += formatTable(SR.FORMATS.standard);
       html += '<div class="panel"><div class="panel-head"><h2>要点</h2></div><ul class="list">' +
-        '<li>顺序：<strong>立论 → 质询 → 二次申论 → 一对一对辩 → 结辩</strong>，正反交替。</li>' +
-        '<li>两名选手各立论一次，随后互相质询一轮，再各作二次申论。</li>' +
-        '<li>一对一对辩双方各 1 分 30 秒，<strong>不得借用对方时间</strong>。</li>' +
-        '<li>结辩固定：<strong>反方先结辩，正方后结辩</strong>。</li>' +
-        '<li>双边计时，时间到即停；单方环节只有一方有钟。</li>' +
+        SR.FORMAT_POINTS.map(function (p) { return '<li>' + p + '</li>'; }).join('') +
         '</ul></div>';
     }
 
     if (rulesTab === 'full') {
       html += formatTable(SR.FORMATS.full);
       html += '<div class="panel"><div class="panel-head"><h2>与主赛制的差别</h2></div><ul class="list">' +
-        '<li>主陈词 4:00（主赛制为立论 3:00），二次申论 3:00（主赛制 2:00）。</li>' +
-        '<li><strong>二次申论提前到质询之前</strong>，质询改为「双方互相质询」两轮。</li>' +
+        '<li>主陈词 <strong>4:00</strong>（主赛制为立论 3:00），二次申论 <strong>3:00</strong>（主赛制 2:00）。</li>' +
+        '<li>环节顺序与主赛制一致：各方讲完主陈词和申论，由对方质询；结辩前同样有 2 分钟缓冲。</li>' +
         '<li>结辩同为 4:00，仍由反方先结辩。</li>' +
         '<li>仅顶级或以上赛事采用。</li>' +
         '</ul></div>';
@@ -5828,18 +5883,27 @@ SR.FORMULAS = [
   var boardSort = 'rank';
   var boardQuery = '';
 
-  function setBoardTab(tab) {
-    boardTab = tab === 'record' ? 'record' : 'rank';
+  function applyBoardTab() {
     $$('#board-tabs .tab').forEach(function (t) {
       t.classList.toggle('is-on', t.getAttribute('data-btab') === boardTab);
     });
     $('board-panel').hidden = boardTab !== 'rank';
     $('record-panel').hidden = boardTab !== 'record';
-    if (boardTab === 'rank') renderBoardRank();
-    else renderRecord();
   }
 
-  function renderBoard() { setBoardTab(boardTab); }
+  /* 两个面板都重绘，避免隐藏面板留着旧数据 */
+  function setBoardTab(tab) {
+    boardTab = tab === 'record' ? 'record' : 'rank';
+    applyBoardTab();
+    renderBoardRank();
+    renderRecord();
+  }
+
+  function renderBoard() {
+    applyBoardTab();
+    renderBoardRank();
+    renderRecord();
+  }
 
   $$('#board-tabs .tab').forEach(function (t) {
     t.addEventListener('click', function () {
@@ -7290,7 +7354,7 @@ SR.FORMULAS = [
   function persist() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        v: 1, at: Date.now(), format: format,
+        v: 2, at: Date.now(), format: format,
         stage: state.stage,
         remaining: state.remaining,
         active: state.active,
@@ -7304,7 +7368,7 @@ SR.FORMULAS = [
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return false;
       var data = JSON.parse(raw);
-      if (!data || data.v !== 1) return false;
+      if (!data || data.v !== 2) return false;   // 环节表改过，旧进度作废
       if (Date.now() - (data.at || 0) > 12 * 60 * 60 * 1000) return false;
       if (!SR.FORMATS[data.format]) return false;
 
@@ -7364,10 +7428,28 @@ SR.FORMULAS = [
     persist();
   }
 
+  /* 结辩准备：双方共用一个倒计时，同步走 */
+  function startBoth() {
+    if (state.ended) return;
+    var rem = Math.min(state.remaining.pos, state.remaining.neg);
+    if (rem <= 0) return;
+    state.active = 'pos';
+    state.running = 'both';
+    activeEndAt = performance.now() + rem;
+    acquireWakeLock();
+    render();
+    persist();
+  }
+
   function pause() {
     if (!state.running) return;
-    var side = state.running;
-    state.remaining[side] = Math.max(0, activeEndAt - performance.now());
+    var rem = Math.max(0, activeEndAt - performance.now());
+    if (state.running === 'both') {
+      state.remaining.pos = rem;
+      state.remaining.neg = rem;
+    } else {
+      state.remaining[state.running] = rem;
+    }
     state.running = null;
     releaseWakeLock();
     render();
@@ -7377,6 +7459,8 @@ SR.FORMULAS = [
   function toggleStart() {
     if (state.ended) return;
     if (state.running) { pause(); return; }
+    var stage = stages[state.stage];
+    if (stage.break) { startBoth(); return; }
     var side = state.active;
     if (state.remaining[side] <= 0) {
       var other = side === 'pos' ? 'neg' : 'pos';
@@ -7389,6 +7473,7 @@ SR.FORMULAS = [
   function switchSide() {
     if (state.ended) return;
     var stage = stages[state.stage];
+    if (stage.break) { toast('结辩准备是双方同步倒计时'); return; }
     var other = state.active === 'pos' ? 'neg' : 'pos';
     if (stageMs(stage, other) <= 0) { toast('本环节' + SIDE_NAMES[other] + '不发言'); return; }
     if (state.running) {
@@ -7415,8 +7500,36 @@ SR.FORMULAS = [
     if (navigator.vibrate) { try { navigator.vibrate([130, 70, 130]); } catch (err) {} }
   }
 
+  function finishBoth() {
+    state.remaining.pos = 0;
+    state.remaining.neg = 0;
+    state.running = null;
+    releaseWakeLock();
+    render();
+    persist();
+    timeUpSound();
+    toast('结辩准备结束');
+    if (navigator.vibrate) { try { navigator.vibrate([130, 70, 130]); } catch (err) {} }
+  }
+
   function frame() {
-    if (state.running) {
+    if (state.running === 'both') {
+      var remB = Math.max(0, activeEndAt - performance.now());
+      var prevB = state.remaining.pos;
+      state.remaining.pos = remB;
+      state.remaining.neg = remB;
+
+      if (!state.warned.pos.w30 && prevB > WARN_30 && remB <= WARN_30) {
+        state.warned.pos.w30 = true;
+        warnSound(false);
+      }
+      if (!state.warned.pos.w10 && prevB > WARN_10 && remB <= WARN_10) {
+        state.warned.pos.w10 = true;
+        warnSound(true);
+      }
+      if (remB <= 0) finishBoth();
+      else renderTimers();
+    } else if (state.running) {
       var side = state.running;
       var prev = state.remaining[side];
       var rem = Math.max(0, activeEndAt - performance.now());
@@ -7516,8 +7629,9 @@ SR.FORMULAS = [
 
   function render() {
     var stage = stages[state.stage];
-    var accent = state.ended ? '#f4c76a' : (state.active === 'pos' ? '#d8445c' : '#2a7ba1');
-    var accent2 = state.ended ? '#d99b3f' : (state.active === 'pos' ? '#ff8a5c' : '#5ba3c4');
+    var isBreak = Boolean(stage.break);
+    var accent = state.ended ? '#f4c76a' : (isBreak ? '#b0761c' : (state.active === 'pos' ? '#d8445c' : '#2a7ba1'));
+    var accent2 = state.ended ? '#d99b3f' : (isBreak ? '#e0a13c' : (state.active === 'pos' ? '#ff8a5c' : '#5ba3c4'));
     el.app.style.setProperty('--accent', accent);
     el.app.style.setProperty('--accent-2', accent2);
 
@@ -7533,16 +7647,18 @@ SR.FORMULAS = [
       ? '神人杯 · 本场结束'
       : '第 ' + (state.stage + 1) + ' / ' + stages.length + ' 环节 · ' + stageTag(stage);
     el.stageHint.textContent = state.ended ? '按「再来一场」重新开始' : stage.hint;
-    el.duelChip.classList.toggle('is-on', Boolean(stage.duel) && !state.ended);
+    el.duelChip.textContent = isBreak ? '⏸ 结辩准备 · 双方共用 2:00' : '⇄ 对辩 · 换边即时交接';
+    el.duelChip.classList.toggle('is-on', (Boolean(stage.duel) || isBreak) && !state.ended);
     el.switchBtn.classList.toggle('hot', Boolean(stage.duel) && !state.ended);
+    el.app.classList.toggle('is-break', isBreak && !state.ended);
 
     SIDES.forEach(function (side) {
       var s = sides[side];
       var rem = state.remaining[side];
       var total = stageMs(stage, side);
       var idle = total <= 0;
-      var isActive = !state.ended && !idle && state.active === side;
-      var isRunning = state.running === side && !idle;
+      var isActive = !state.ended && !idle && (isBreak || state.active === side);
+      var isRunning = !idle && (state.running === side || (isBreak && state.running === 'both'));
       var status;
 
       s.el.classList.toggle('is-idle', idle);
@@ -7553,7 +7669,7 @@ SR.FORMULAS = [
       if (idle) status = '不发言';
       else if (state.ended) status = '已结束';
       else if (rem <= 0) status = '时间到';
-      else if (isRunning) status = '计时中';
+      else if (isRunning) status = isBreak ? '同步计时' : '计时中';
       else if (isActive) status = rem < total ? '已暂停' : '待开始';
       else status = rem < total ? '已暂停' : '等待';
 
@@ -7562,7 +7678,9 @@ SR.FORMULAS = [
       s.total.textContent = idle ? '/ —' : '/ ' + fmt(total);
       s.hint.textContent = idle
         ? '本环节不发言'
-        : (state.ended ? '本场结束' : (stage.duel ? '按「换边」即时交接' : (stage.first === side ? '本环节先发言' : '本环节后发言')));
+        : (state.ended ? '本场结束'
+          : (isBreak ? '双方同时倒计时，准备结辩'
+            : (stage.duel ? '按「换边」即时交接' : (stage.first === side ? '本环节先发言' : '本环节后发言'))));
     });
 
     var totalLeft = state.remaining.pos > 0 || state.remaining.neg > 0;
@@ -7581,11 +7699,12 @@ SR.FORMULAS = [
       el.startBtn.disabled = !totalLeft;
       el.startIco.textContent = state.running ? '❚❚' : '▶';
       if (state.running) el.startText.textContent = '暂停';
+      else if (isBreak && activeRem <= 0) el.startText.textContent = '已结束';
       else if (activeRem <= 0) el.startText.textContent = '换边计时';
       else if (activeRem < activeTotal) el.startText.textContent = '继续';
-      else el.startText.textContent = '开始计时';
+      else el.startText.textContent = isBreak ? '开始缓冲' : '开始计时';
       el.nextText.textContent = state.stage === stages.length - 1 ? '结束比赛' : '下一环节 · ' + stages[state.stage + 1].name;
-      el.switchBtn.disabled = stageMs(stage, other) <= 0 || state.remaining[other] <= 0;
+      el.switchBtn.disabled = isBreak || stageMs(stage, other) <= 0 || state.remaining[other] <= 0;
       el.nextBtn.classList.toggle('is-urgent', bothZero());
     }
 
@@ -7597,10 +7716,10 @@ SR.FORMULAS = [
     var fragment = document.createDocumentFragment();
     stages.forEach(function (stage, index) {
       var item = document.createElement('div');
-      item.className = 'step';
+      item.className = 'step' + (stage.break ? ' is-break-step' : '');
       item.innerHTML =
         '<span class="step-no">' + (index < 9 ? '0' : '') + (index + 1) + '</span>' +
-        '<span class="step-name">' + stage.name + '</span>' +
+        '<span class="step-name">' + (stage.short || stage.name) + '</span>' +
         '<span class="step-time">' + fmt(Math.max(stageMs(stage, 'pos'), stageMs(stage, 'neg'))) + '</span>';
       fragment.appendChild(item);
     });
@@ -7649,18 +7768,22 @@ SR.FORMULAS = [
 
   function openRules() {
     var rows = stages.map(function (s, i) {
+      var mode = s.break ? '同步' : (s.time.pos > 0 && s.time.neg > 0 ? '双边' : '单边');
       return '<tr><td>' + (i + 1) + ' · ' + s.name + '</td>' +
         '<td class="pos-col">' + (s.time.pos > 0 ? fmt(s.time.pos * 1000) : '—') + '</td>' +
-        '<td class="neg-col">' + (s.time.neg > 0 ? fmt(s.time.neg * 1000) : '—') + '</td></tr>';
+        '<td class="neg-col">' + (s.time.neg > 0 ? fmt(s.time.neg * 1000) : '—') + '</td>' +
+        '<td class="muted">' + mode + '</td></tr>';
     }).join('');
 
     openModal({
       title: '神人杯 · ' + SR.FORMATS[format].name + '（' + stages.length + ' 环节）',
       body:
-        '<div class="rule-table"><table><thead><tr><th>环节</th><th class="pos-col">正方</th><th class="neg-col">反方</th></tr></thead>' +
+        '<div class="rule-table"><table><thead><tr><th>环节</th><th class="pos-col">正方</th><th class="neg-col">反方</th><th>计时</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>' +
         '<ul class="rule-notes">' +
         '<li>' + SR.FORMATS[format].note + '</li>' +
+        '<li>每方讲完立论与二次申论后，<strong>由对方质询</strong>。</li>' +
+        '<li>结辩前有 <strong>2 分钟结辩准备</strong>，双方共用一个倒计时。</li>' +
         '<li>结辩固定：<strong>反方先结辩，正方后结辩</strong>。</li>' +
         '<li>双边计时，时间到即停；一对一对辩按「换边」即时交接。</li>' +
         '<li>表中「—」表示该方在这一环节不发言、不计时。</li>' +

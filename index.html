@@ -5667,7 +5667,7 @@ SR.FORMULAS = [
     SYNC.pulling = true;
     try {
       var fresh = Boolean(SYNC.token) || Boolean(manual) ||
-        !SYNC.lastFreshAt || (Date.now() - SYNC.lastFreshAt > 60000);
+        !SYNC.lastFreshAt || (Date.now() - SYNC.lastFreshAt > 300000);
       var remote = await fetchRemoteDoc(fresh);
       if (fresh) SYNC.lastFreshAt = Date.now();
       if (SYNC.dirty) { SYNC.pulling = false; return; }

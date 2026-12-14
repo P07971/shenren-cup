@@ -1675,6 +1675,92 @@ body.timer-open .shell {
   letter-spacing: 0.08em;
 }
 
+/* 同步状态 */
+.sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(60, 40, 68, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.66);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, border-color 0.14s;
+}
+
+.sync-chip:hover {
+  background: #fff;
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b3a6b8;
+  flex: 0 0 auto;
+}
+
+.sync-chip.is-ok { border-color: rgba(46, 140, 104, 0.34); color: #1f7a56; }
+.sync-chip.is-ok .sync-dot { background: #2e8c68; box-shadow: 0 0 0 3px rgba(46, 140, 104, 0.16); }
+.sync-chip.is-syncing { border-color: rgba(176, 118, 28, 0.4); color: var(--gold); }
+.sync-chip.is-syncing .sync-dot { background: var(--gold); animation: syncPulse 0.9s ease-in-out infinite; }
+.sync-chip.is-err { border-color: rgba(178, 58, 46, 0.4); color: var(--red); }
+.sync-chip.is-err .sync-dot { background: var(--red); }
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.5); }
+}
+
+/* 同步面板（弹窗内） */
+.sync-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sync-state {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  background: rgba(246, 227, 196, 0.4);
+  color: #8a5a12;
+}
+
+.sync-state.is-ok {
+  background: rgba(46, 140, 104, 0.12);
+  color: #1f7a56;
+}
+
+.sync-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.sync-note strong { color: var(--ink); }
+
+.sync-note code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(60, 40, 68, 0.07);
+  font-size: 11px;
+}
+
+.sync-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .btn-timer {
   display: inline-flex;
   align-items: center;
@@ -3897,6 +3983,9 @@ body.has-players .side-en {
     </nav>
 
     <div class="topbar-right">
+      <button class="sync-chip is-local" id="sync-chip" type="button" title="数据同步">
+        <i class="sync-dot" aria-hidden="true"></i><span id="sync-text">本地</span>
+      </button>
       <span class="season-chip" id="season-chip">S1</span>
       <button class="btn-timer" id="btn-timer" type="button"><span aria-hidden="true">⏱</span> 计时器</button>
     </div>
@@ -4093,6 +4182,11 @@ body.has-players .side-en {
             <label class="field">
               <span>辩题</span>
               <select class="input" id="sch-topic"></select>
+            </label>
+
+            <label class="field" id="sch-topic-custom-wrap" hidden>
+              <span>自己填写辩题（正 / 反，例如：正方… / 反方…）</span>
+              <input class="input" id="sch-topic-custom" type="text" placeholder="正方：… / 反方：…">
             </label>
 
             <label class="field">
@@ -5164,6 +5258,26 @@ SR.FORMULAS = [
   var STORE_KEY = 'shenren-hub:v1';
   var TOAST_MS = 2200;
 
+  /* ------------------------------------------------------------------
+     云端同步：数据存在本仓库的 data 分支 data.json
+     读：raw.githubusercontent.com（公开，无需登录）
+     写：GitHub Contents API（需要管理员令牌，只存在自己的浏览器里）
+     ------------------------------------------------------------------ */
+  var SYNC = {
+    owner: 'P07971',
+    repo: 'shenren-cup',
+    branch: 'data',
+    path: 'data.json',
+    tokenKey: 'shenren-hub:token',
+    token: '',
+    status: 'local',   // local | syncing | ok | err
+    lastAt: 0,
+    dirty: false,
+    pushing: false,
+    pulling: false,
+    pushTimer: 0
+  };
+
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -5326,12 +5440,29 @@ SR.FORMULAS = [
       return match;
     });
 
-    return { v: 2, createdAt: Date.now(), players: players, matches: matches, results: results };
+    return { v: 2, createdAt: Date.now(), updatedAt: 0, players: players, matches: matches, results: results };
+  }
+
+  /* 数据是否还是「出厂状态」（用来判断本机改动是不是该推上去） */
+  function isPristine(d) {
+    var s = seed();
+    if (!d || d.players.length !== s.players.length ||
+        d.matches.length !== s.matches.length ||
+        d.results.length !== s.results.length) return false;
+    for (var i = 0; i < s.matches.length; i += 1) {
+      var a = d.matches[i] || {};
+      var b = s.matches[i];
+      if (a.a !== b.a || a.b !== b.b || a.date !== b.date) return false;
+    }
+    return true;
   }
 
   /* 旧数据（v1）升级：修正两位选手的赛季初积分 + 补录赛前那场 */
   function migrate(d) {
-    if (d.v === 2) return d;
+    if (d.v === 2) {
+      if (typeof d.updatedAt !== 'number') d.updatedAt = isPristine(d) ? 0 : Date.now();
+      return d;
+    }
 
     var fixed = { '李想': 2072, '芷嫣': 1638.5 };
     d.players.forEach(function (p) {
@@ -5355,6 +5486,7 @@ SR.FORMULAS = [
     }
 
     d.v = 2;
+    if (typeof d.updatedAt !== 'number') d.updatedAt = isPristine(d) ? 0 : Date.now();
     return d;
   }
 
@@ -5372,8 +5504,270 @@ SR.FORMULAS = [
     }
   }
 
+  var localHintShown = false;
+
   function save() {
+    DB.updatedAt = Date.now();
     try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (err) { /* 配额满时静默 */ }
+    if (SYNC.token) {
+      SYNC.dirty = true;
+      schedulePush();
+    } else if (!localHintShown) {
+      localHintShown = true;
+      toast('未连接云端：改动只在本机，别人看不到。点右上角「本地」设置令牌');
+    }
+    updateSyncUI();
+  }
+
+  /* ---------------- 云端同步实现 ---------------- */
+
+  function b64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function cdnUrl() {
+    /* jsDelivr 会缓存，但支持公开的 purge 接口，读到的比 raw 新 */
+    return 'https://cdn.jsdelivr.net/gh/' + SYNC.owner + '/' + SYNC.repo +
+      '@' + SYNC.branch + '/' + SYNC.path + '?t=' + Date.now();
+  }
+
+  function rawUrl() {
+    return 'https://raw.githubusercontent.com/' + SYNC.owner + '/' + SYNC.repo + '/' +
+      SYNC.branch + '/' + SYNC.path + '?t=' + Date.now();
+  }
+
+  function apiUrl(suffix) {
+    return 'https://api.github.com/repos/' + SYNC.owner + '/' + SYNC.repo +
+      '/contents/' + SYNC.path + (suffix || '');
+  }
+
+  function authHeaders() {
+    var h = { Accept: 'application/vnd.github+json' };
+    if (SYNC.token) h.Authorization = 'token ' + SYNC.token;
+    return h;
+  }
+
+  function b64decodeUtf8(b64) {
+    var bin = atob(String(b64).replace(/\s+/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function parseDoc(text) {
+    var doc = JSON.parse(text);
+    if (!doc || !Array.isArray(doc.players)) throw new Error('云端数据格式不对');
+    return doc;
+  }
+
+  /* 有令牌始终走 API（最新）；访客在「刚打开 / 手动刷新 / 每分钟」时也走一次 API，
+     平时用 raw 轮询（无配额），这样既快又不会把 60 次/小时的匿名额度用光 */
+  async function fetchRemoteDoc(forceApi) {
+    var lastErr = null;
+
+    if (SYNC.token || forceApi) {
+      try {
+        var r = await fetch(apiUrl('?ref=' + SYNC.branch) + '&t=' + Date.now(), {
+          headers: authHeaders(), cache: 'no-store'
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var info = await r.json();
+        return parseDoc(b64decodeUtf8(info.content));
+      } catch (err) { lastErr = err; }
+    }
+
+    var urls = [rawUrl(), cdnUrl()];
+    for (var i = 0; i < urls.length; i += 1) {
+      try {
+        var res = await fetch(urls[i], { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return parseDoc(await res.text());
+      } catch (err) { lastErr = err; }
+    }
+    throw new Error('读取云端失败：' + (lastErr && lastErr.message));
+  }
+
+  function purgeCdn() {
+    try {
+      fetch('https://purge.jsdelivr.net/gh/' + SYNC.owner + '/' + SYNC.repo +
+        '@' + SYNC.branch + '/' + SYNC.path + '?t=' + Date.now(), { cache: 'no-store' })
+        .catch(function () {});
+    } catch (err) { /* 忽略 */ }
+  }
+
+  async function pushRemote(doc) {
+    if (!SYNC.token) throw new Error('没有管理员令牌');
+
+    var headers = {
+      Authorization: 'token ' + SYNC.token,
+      Accept: 'application/vnd.github+json'
+    };
+
+    var meta = await fetch(apiUrl('?ref=' + SYNC.branch) + '&t=' + Date.now(), {
+      headers: headers,
+      cache: 'no-store'
+    });
+    var sha = null;
+    if (meta.ok) {
+      var info = await meta.json();
+      sha = info && info.sha;
+    }
+
+    var payload = {
+      message: '同步数据 ' + new Date().toLocaleString('zh-CN') + ' @' + (location.hostname || 'local'),
+      content: b64(JSON.stringify(doc)),
+      branch: SYNC.branch
+    };
+    if (sha) payload.sha = sha;
+
+    var put = await fetch(apiUrl(''), {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
+      body: JSON.stringify(payload)
+    });
+
+    if (!put.ok) {
+      var msg = '';
+      try { msg = (await put.json()).message || ''; } catch (err) { msg = ''; }
+      throw new Error('写入云端失败 HTTP ' + put.status + (msg ? '：' + msg : ''));
+    }
+    purgeCdn();
+    return true;
+  }
+
+  function schedulePush() {
+    window.clearTimeout(SYNC.pushTimer);
+    SYNC.pushTimer = window.setTimeout(function () { pushNow(true); }, 700);
+  }
+
+  async function pushNow(silent) {
+    if (!SYNC.token || SYNC.pushing) return;
+    SYNC.pushing = true;
+    setSyncStatus('syncing');
+    try {
+      await pushRemote(DB);
+      SYNC.dirty = false;
+      SYNC.lastAt = Date.now();
+      setSyncStatus('ok');
+      if (!silent) toast('已同步到云端');
+    } catch (err) {
+      setSyncStatus('err');
+      toast('同步失败：' + err.message);
+    } finally {
+      SYNC.pushing = false;
+      if (SYNC.dirty && SYNC.token) schedulePush();
+    }
+  }
+
+  async function pullNow(manual) {
+    if (SYNC.pulling) return;
+    SYNC.pulling = true;
+    try {
+      var fresh = Boolean(SYNC.token) || Boolean(manual) ||
+        !SYNC.lastFreshAt || (Date.now() - SYNC.lastFreshAt > 60000);
+      var remote = await fetchRemoteDoc(fresh);
+      if (fresh) SYNC.lastFreshAt = Date.now();
+      if (SYNC.dirty) { SYNC.pulling = false; return; }
+
+      var remoteAt = remote.updatedAt || 0;
+      var adopt = remoteAt > (DB.updatedAt || 0);
+
+      if (adopt) {
+        DB = remote;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (err) {}
+        recompute();
+        renderAll();
+        if (manual) toast('已拉取最新数据');
+      } else if (manual) {
+        toast('已经是最新数据');
+      }
+      SYNC.lastAt = Date.now();
+      setSyncStatus('ok');
+    } catch (err) {
+      if (manual) toast('拉取失败：' + err.message);
+      setSyncStatus(SYNC.token ? 'err' : 'local');
+    } finally {
+      SYNC.pulling = false;
+    }
+  }
+
+  function setSyncStatus(st) {
+    SYNC.status = st;
+    updateSyncUI();
+  }
+
+  function updateSyncUI() {
+    var chip = $('sync-chip');
+    var txt = $('sync-text');
+    if (!chip || !txt) return;
+    chip.classList.remove('is-local', 'is-ok', 'is-syncing', 'is-err');
+    if (!SYNC.token) {
+      chip.classList.add('is-local');
+      txt.textContent = '本地';
+      chip.title = '数据只存在本机，其他人看不到。点这里连接云端';
+      return;
+    }
+    if (SYNC.status === 'syncing') { chip.classList.add('is-syncing'); txt.textContent = '同步中'; }
+    else if (SYNC.status === 'err') { chip.classList.add('is-err'); txt.textContent = '同步失败'; }
+    else { chip.classList.add('is-ok'); txt.textContent = '已同步'; }
+    chip.title = SYNC.lastAt ? '上次同步 ' + new Date(SYNC.lastAt).toLocaleTimeString('zh-CN') : '数据同步';
+  }
+
+  function openSyncModal() {
+    var tokenInput = SYNC.token || '';
+    openModal({
+      title: '数据同步',
+      body:
+        '<div class="sync-panel">' +
+        '<p class="sync-state ' + (SYNC.token ? 'is-ok' : 'is-local') + '">' +
+        (SYNC.token ? '已连接 GitHub，改动会自动同步给所有人' : '当前是本机模式：别人看不到你的改动') +
+        '</p>' +
+        '<p class="sync-note">预约和赛果存在 <strong>本仓库的 data 分支</strong>，打开页面会自动读取最新数据。' +
+        '要修改，需要在下面填一个 GitHub 令牌（只保存在你自己的浏览器里，不会写进网页）。</p>' +
+        '<label class="field">' +
+        '<span>管理员令牌（GitHub PAT）</span>' +
+        '<input class="input" id="sync-token" type="password" value="' + esc(tokenInput) + '" placeholder="ghp_… 或 github_pat_…" autocomplete="off">' +
+        '</label>' +
+        '<p class="sync-note">建议新建 fine-grained token：只勾选本仓库 <code>Contents: Read and write</code>。</p>' +
+        '<div class="sync-actions">' +
+        '<button class="modal-btn primary" type="button" id="sync-save">保存并同步</button>' +
+        '<button class="modal-btn" type="button" id="sync-clear">清除令牌</button>' +
+        '</div>' +
+        '<div class="sync-actions">' +
+        '<button class="modal-btn" type="button" id="sync-pull">立即拉取</button>' +
+        '<button class="modal-btn" type="button" id="sync-push">立即上传</button>' +
+        '</div>' +
+        '</div>',
+      foot: '<button class="modal-btn" type="button" data-ok>关闭</button>'
+    });
+
+    $('modal-foot').querySelector('[data-ok]').addEventListener('click', closeModal);
+
+    $('sync-save').addEventListener('click', async function () {
+      var v = $('sync-token').value.trim();
+      if (!v) { toast('请填写令牌'); return; }
+      SYNC.token = v;
+      try { localStorage.setItem(SYNC.tokenKey, v); } catch (err) {}
+      SYNC.dirty = true;
+      closeModal();
+      await pushNow(false);
+      pullNow(false);
+    });
+
+    $('sync-clear').addEventListener('click', function () {
+      SYNC.token = '';
+      SYNC.dirty = false;
+      try { localStorage.removeItem(SYNC.tokenKey); } catch (err) {}
+      setSyncStatus('local');
+      toast('已清除令牌，回到本机模式');
+      closeModal();
+    });
+
+    $('sync-pull').addEventListener('click', function () { pullNow(true); });
+    $('sync-push').addEventListener('click', function () { pushNow(false); });
   }
 
   function recompute() {
@@ -6009,8 +6403,17 @@ SR.FORMULAS = [
           var v = t.pos + ' / ' + t.neg;
           return '<option value="' + esc(v) + '">' + esc(shortTopic(t.pos)) + '</option>';
         }).join('') + '</optgroup>';
-      }).join('');
+      }).join('') +
+      '<option value="__custom__">✏️ 自己填写辩题…</option>';
   }
+
+  /* 辩题选到「自己填写」时露出输入框 */
+  function toggleCustomTopic() {
+    var custom = $('sch-topic').value === '__custom__';
+    $('sch-topic-custom-wrap').hidden = !custom;
+  }
+
+  $('sch-topic').addEventListener('change', toggleCustomTopic);
 
   var editingMatchId = null;
 
@@ -6042,6 +6445,7 @@ SR.FORMULAS = [
       $('sch-time').value = m.time || '';
       ensureTopicOption(m.topic || '待定');
       $('sch-topic').value = m.topic || '待定';
+      $('sch-topic-custom').value = '';
       $('sch-watch').value = (m.watchers || []).join(', ');
       $('sch-note').value = m.note || '';
     } else {
@@ -6053,9 +6457,11 @@ SR.FORMULAS = [
       $('sch-date').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       $('sch-time').value = '';
       $('sch-topic').value = '待定';
+      $('sch-topic-custom').value = '';
       $('sch-watch').value = '';
       $('sch-note').value = '';
     }
+    toggleCustomTopic();
 
     a.disabled = locked;
     b.disabled = locked;
@@ -6141,6 +6547,12 @@ SR.FORMULAS = [
     var type = $('sch-type').value;
     var watchers = $('sch-watch').value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
     var topic = $('sch-topic').value;
+
+    if (topic === '__custom__') {
+      topic = $('sch-topic-custom').value.trim();
+      if (!topic) { msg.textContent = '请填写辩题内容。'; return; }
+    }
+
     var cat = (SR.TOPICS.filter(function (t) { return (t.pos + ' / ' + t.neg) === topic; })[0] || {}).cat || '';
 
     if (editingMatchId) {
@@ -7159,13 +7571,31 @@ SR.FORMULAS = [
   recompute();
   route();
 
+  /* ---------------- 同步启动 ---------------- */
+  function syncInit() {
+    try { SYNC.token = localStorage.getItem(SYNC.tokenKey) || ''; } catch (err) { SYNC.token = ''; }
+    updateSyncUI();
+    pullNow(false);
+    window.setInterval(function () {
+      if (document.visibilityState === 'visible') pullNow(false);
+    }, 20000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') pullNow(false);
+    });
+  }
+
+  $('sync-chip').addEventListener('click', openSyncModal);
+
   window.SRApp = {
     go: go,
     toast: toast,
     getDB: function () { return DB; },
     recompute: recompute,
-    renderAll: renderAll
+    renderAll: renderAll,
+    sync: { pull: function () { return pullNow(true); }, push: function () { return pushNow(false); } }
   };
+
+  syncInit();
 })();
 
 </script>

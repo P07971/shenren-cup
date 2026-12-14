@@ -3983,8 +3983,8 @@ body.has-players .side-en {
     </nav>
 
     <div class="topbar-right">
-      <button class="sync-chip is-local" id="sync-chip" type="button" title="数据同步">
-        <i class="sync-dot" aria-hidden="true"></i><span id="sync-text">本地</span>
+      <button class="sync-chip is-local" id="sync-chip" type="button" title="数据实时同步">
+        <i class="sync-dot" aria-hidden="true"></i><span id="sync-text">连接中</span>
       </button>
       <span class="season-chip" id="season-chip">S1</span>
       <button class="btn-timer" id="btn-timer" type="button"><span aria-hidden="true">⏱</span> 计时器</button>
@@ -5259,23 +5259,32 @@ SR.FORMULAS = [
   var TOAST_MS = 2200;
 
   /* ------------------------------------------------------------------
-     云端同步：数据存在本仓库的 data 分支 data.json
-     读：raw.githubusercontent.com（公开，无需登录）
-     写：GitHub Contents API（需要管理员令牌，只存在自己的浏览器里）
+     云端同步：所有访客共用同一份数据，谁的改动几秒内别人就能看到
+     读：TextDB（公开文本键值库，按 key 直接存取）；连不上时退回 GitHub data 分支备份
+     写：TextDB update 接口（任何人都能写 —— 这就是「人人可编辑」）
+     备份：见仓库 .github/workflows/backup-data.yml（可选，开启后每 5 分钟镜像到 data 分支）
+     合并：每次写入前先读云端，按记录 id 做三方合并，避免互相覆盖
      ------------------------------------------------------------------ */
   var SYNC = {
-    owner: 'P07971',
-    repo: 'shenren-cup',
-    branch: 'data',
-    path: 'data.json',
-    tokenKey: 'shenren-hub:token',
-    token: '',
-    status: 'local',   // local | syncing | ok | err
+    key: 'shr1v1-a332441b8004b5a789',
+    readUrl: 'https://textdb.online/',
+    writeUrl: 'https://api.textdb.online/update/',
+    backupRepo: 'P07971/shenren-cup',
+    backupBranch: 'data',
+    backupPath: 'data.json',
+    baseKey: 'shenren-hub:base',
+    oldTokenKey: 'shenren-hub:token',
+    base: null,          // 上次和云端一致的数据（三方合并的基线），必须和 DB 分开
+    status: 'local',     // local=连接中 | syncing | ok | err
     lastAt: 0,
     dirty: false,
     pushing: false,
     pulling: false,
-    pushTimer: 0
+    pushTimer: 0,
+    rev: 0,              // 每次 save() +1，用来发现「推送过程中又被改了」
+    retryAt: 0,
+    degraded: false,     // 读到的只是备份，不是云端实时数据
+    lastErr: ''
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -5504,193 +5513,311 @@ SR.FORMULAS = [
     }
   }
 
-  var localHintShown = false;
+  function persistDB() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (err) { /* 配额满时静默 */ }
+  }
 
   function save() {
     DB.updatedAt = Date.now();
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (err) { /* 配额满时静默 */ }
-    if (SYNC.token) {
-      SYNC.dirty = true;
-      schedulePush();
-    } else if (!localHintShown) {
-      localHintShown = true;
-      toast('未连接云端：改动只在本机，别人看不到。点右上角「本地」设置令牌');
-    }
+    persistDB();
+    SYNC.rev += 1;
+    SYNC.dirty = true;
     updateSyncUI();
+    schedulePush();
   }
 
   /* ---------------- 云端同步实现 ---------------- */
 
-  function b64(str) {
-    var bytes = new TextEncoder().encode(str);
-    var bin = '';
-    for (var i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  /* 与键顺序无关的稳定序列化，用来比较两份数据 */
+  function canon(v) {
+    if (Array.isArray(v)) {
+      return '[' + v.map(canon).join(',') + ']';
+    }
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().map(function (k) {
+        return JSON.stringify(k) + ':' + canon(v[k]);
+      }).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function sameVal(a, b) { return canon(a) === canon(b); }
+
+  function recStamp(r) {
+    return (r && (r.updatedAt || r.at || r.createdAt)) || 0;
+  }
+  function arrById(list) {
+    var m = {};
+    (list || []).forEach(function (r) { if (r && r.id) m[r.id] = r; });
+    return m;
   }
 
-  function cdnUrl() {
-    /* jsDelivr 会缓存，但支持公开的 purge 接口，读到的比 raw 新 */
-    return 'https://cdn.jsdelivr.net/gh/' + SYNC.owner + '/' + SYNC.repo +
-      '@' + SYNC.branch + '/' + SYNC.path + '?t=' + Date.now();
+  /* 三方合并一个列表（base=上次同步时的样子，local=本机，remote=云端）。
+     删除只在对方没改过这条记录时才生效；两边都改时取更新时间较新的。
+     这样两个人同时添加预约 / 录赛果不会互相覆盖。 */
+  function mergeList(baseArr, localArr, remoteArr) {
+    var b = arrById(baseArr);
+    var l = arrById(localArr);
+    var r = arrById(remoteArr);
+    var out = [];
+    var seen = {};
+    function add(rec) {
+      if (!rec) return;
+      if (rec.id) {
+        if (seen[rec.id]) return;
+        seen[rec.id] = 1;
+      }
+      out.push(rec);
+    }
+    (localArr || []).forEach(function (rec) {
+      if (!rec) return;
+      if (!rec.id) { out.push(rec); return; }
+      if (seen[rec.id]) return;
+      var id = rec.id;
+      var bv = b[id];
+      var rv = r[id];
+      if (!bv) {
+        /* 本机新增（或两边碰巧用了同一个 id） */
+        if (rv && recStamp(rv) > recStamp(rec)) add(rv); else add(rec);
+      } else if (!rv) {
+        if (sameVal(bv, rec)) return;         // 本机没改 → 是云端删的，跟着删
+        add(rec);                             // 本机改过 → 保留本机的修改
+      } else if (sameVal(bv, rec)) {
+        add(rv);                              // 本机没改 → 用云端的
+      } else if (sameVal(bv, rv)) {
+        add(rec);                             // 云端没改 → 用本机的
+      } else {
+        add(recStamp(rv) > recStamp(rec) ? rv : rec);
+      }
+    });
+    (remoteArr || []).forEach(function (rec) {
+      if (!rec || !rec.id || seen[rec.id]) return;
+      var bv = b[rec.id];
+      var lv = l[rec.id];
+      if (lv) return;                          // 本机也有，已在上面处理
+      if (!bv) { add(rec); return; }           // 云端新增
+      if (sameVal(bv, rec)) return;            // 本机删的，云端没动
+      add(rec);                                // 云端改过、本机删了 → 保留云端的修改
+    });
+    return out;
   }
 
-  function rawUrl() {
-    return 'https://raw.githubusercontent.com/' + SYNC.owner + '/' + SYNC.repo + '/' +
-      SYNC.branch + '/' + SYNC.path + '?t=' + Date.now();
+  function mergeDoc(base, local, remote) {
+    return {
+      v: 2,
+      createdAt: local.createdAt || remote.createdAt || Date.now(),
+      updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
+      players: mergeList(base.players, local.players, remote.players),
+      matches: mergeList(base.matches, local.matches, remote.matches),
+      results: mergeList(base.results, local.results, remote.results)
+    };
   }
 
-  function apiUrl(suffix) {
-    return 'https://api.github.com/repos/' + SYNC.owner + '/' + SYNC.repo +
-      '/contents/' + SYNC.path + (suffix || '');
-  }
-
-  function authHeaders() {
-    var h = { Accept: 'application/vnd.github+json' };
-    if (SYNC.token) h.Authorization = 'token ' + SYNC.token;
-    return h;
-  }
-
-  function b64decodeUtf8(b64) {
-    var bin = atob(String(b64).replace(/\s+/g, ''));
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
+  /* baseline 未知时的保守合并：云端的为准，只把本机独有的记录补进去 */
+  function mergeAddLocal(remote, local) {
+    var out = {
+      v: 2,
+      createdAt: remote.createdAt || local.createdAt || Date.now(),
+      updatedAt: Math.max(remote.updatedAt || 0, local.updatedAt || 0),
+      players: [],
+      matches: [],
+      results: []
+    };
+    ['players', 'matches', 'results'].forEach(function (k) {
+      var ids = {};
+      out[k] = (remote[k] || []).slice();
+      out[k].forEach(function (r) { if (r && r.id) ids[r.id] = 1; });
+      (local[k] || []).forEach(function (r) {
+        if (!r || !r.id || ids[r.id]) return;
+        ids[r.id] = 1;
+        out[k].push(r);
+      });
+    });
+    return out;
   }
 
   function parseDoc(text) {
     var doc = JSON.parse(text);
-    if (!doc || !Array.isArray(doc.players)) throw new Error('云端数据格式不对');
+    if (!doc || !Array.isArray(doc.players) || !Array.isArray(doc.matches) || !Array.isArray(doc.results)) {
+      throw new Error('云端数据格式不对');
+    }
     return doc;
   }
 
-  /* 有令牌始终走 API（最新）；访客在「刚打开 / 手动刷新 / 每分钟」时也走一次 API，
-     平时用 raw 轮询（无配额），这样既快又不会把 60 次/小时的匿名额度用光 */
-  async function fetchRemoteDoc(forceApi) {
+  function cloudReadUrl() {
+    return SYNC.readUrl + encodeURIComponent(SYNC.key) + '?t=' + Date.now();
+  }
+
+  function backupUrl() {
+    return 'https://raw.githubusercontent.com/' + SYNC.backupRepo + '/' + SYNC.backupBranch +
+      '/' + SYNC.backupPath + '?t=' + Date.now();
+  }
+
+  /* 先读云端，云端连不上时退回 GitHub 上的备份（只是读，写入只走云端） */
+  async function fetchRemoteDoc() {
     var lastErr = null;
-
-    if (SYNC.token || forceApi) {
-      try {
-        var r = await fetch(apiUrl('?ref=' + SYNC.branch) + '&t=' + Date.now(), {
-          headers: authHeaders(), cache: 'no-store'
-        });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        var info = await r.json();
-        return parseDoc(b64decodeUtf8(info.content));
-      } catch (err) { lastErr = err; }
-    }
-
-    var urls = [rawUrl(), cdnUrl()];
-    for (var i = 0; i < urls.length; i += 1) {
-      try {
-        var res = await fetch(urls[i], { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return parseDoc(await res.text());
-      } catch (err) { lastErr = err; }
-    }
+    try {
+      var r = await fetch(cloudReadUrl(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return { doc: parseDoc(await r.text()), source: 'cloud' };
+    } catch (err) { lastErr = err; }
+    try {
+      var b = await fetch(backupUrl(), { cache: 'no-store' });
+      if (!b.ok) throw new Error('HTTP ' + b.status);
+      return { doc: parseDoc(await b.text()), source: 'backup' };
+    } catch (err2) { lastErr = err2; }
     throw new Error('读取云端失败：' + (lastErr && lastErr.message));
   }
 
-  function purgeCdn() {
-    try {
-      fetch('https://purge.jsdelivr.net/gh/' + SYNC.owner + '/' + SYNC.repo +
-        '@' + SYNC.branch + '/' + SYNC.path + '?t=' + Date.now(), { cache: 'no-store' })
-        .catch(function () {});
-    } catch (err) { /* 忽略 */ }
-  }
-
-  async function pushRemote(doc) {
-    if (!SYNC.token) throw new Error('没有管理员令牌');
-
-    var headers = {
-      Authorization: 'token ' + SYNC.token,
-      Accept: 'application/vnd.github+json'
-    };
-
-    var meta = await fetch(apiUrl('?ref=' + SYNC.branch) + '&t=' + Date.now(), {
-      headers: headers,
+  async function writeCloud(doc) {
+    var body = 'key=' + encodeURIComponent(SYNC.key) +
+      '&value=' + encodeURIComponent(JSON.stringify(doc));
+    var r = await fetch(SYNC.writeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body,
       cache: 'no-store'
     });
-    var sha = null;
-    if (meta.ok) {
-      var info = await meta.json();
-      sha = info && info.sha;
-    }
-
-    var payload = {
-      message: '同步数据 ' + new Date().toLocaleString('zh-CN') + ' @' + (location.hostname || 'local'),
-      content: b64(JSON.stringify(doc)),
-      branch: SYNC.branch
-    };
-    if (sha) payload.sha = sha;
-
-    var put = await fetch(apiUrl(''), {
-      method: 'PUT',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
-      body: JSON.stringify(payload)
-    });
-
-    if (!put.ok) {
-      var msg = '';
-      try { msg = (await put.json()).message || ''; } catch (err) { msg = ''; }
-      throw new Error('写入云端失败 HTTP ' + put.status + (msg ? '：' + msg : ''));
-    }
-    purgeCdn();
+    if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
     return true;
   }
 
-  function schedulePush() {
-    window.clearTimeout(SYNC.pushTimer);
-    SYNC.pushTimer = window.setTimeout(function () { pushNow(true); }, 700);
+  function persistBase() {
+    try {
+      if (SYNC.base) localStorage.setItem(SYNC.baseKey, JSON.stringify(SYNC.base));
+      else localStorage.removeItem(SYNC.baseKey);
+    } catch (err) { /* 忽略 */ }
+  }
+  function setBase(doc) {
+    SYNC.base = clone(doc);
+    persistBase();
+  }
+
+  /* 后台同步到新数据时只刷新「列表」，不动正在编辑的表单 */
+  function refreshLive() {
+    if (VIEW === 'home') renderHome();
+    else if (VIEW === 'board') renderBoard();
+    else if (VIEW === 'schedule') renderScheduleList();
+    else if (VIEW === 'result') refreshResultMatches();
+  }
+
+  /* 录赛果页只更新「关联预约」下拉框里还没结算的比赛，保留用户已经选中的那一项 */
+  function refreshResultMatches() {
+    var sel = $('res-match');
+    if (!sel || sel.value) return;
+    var html = '<option value="">不关联预约（手动选择）</option>' +
+      DB.matches.filter(function (m) { return !m.resultId; }).map(function (m) {
+        return '<option value="' + m.id + '">' + esc(nameOf(m.a)) + ' vs ' + esc(nameOf(m.b)) +
+          (m.date ? ' · ' + esc(dateLabel(m.date)) : '') + '</option>';
+      }).join('');
+    if (sel.innerHTML !== html) sel.innerHTML = html;
+  }
+
+  function schedulePush(delay) {
+    if (SYNC.pushTimer) window.clearTimeout(SYNC.pushTimer);
+    SYNC.pushTimer = window.setTimeout(function () {
+      SYNC.pushTimer = 0;
+      pushNow(true);
+    }, typeof delay === 'number' ? delay : 500);
   }
 
   async function pushNow(silent) {
-    if (!SYNC.token || SYNC.pushing) return;
+    if (SYNC.pushing || SYNC.pulling) return;
+    if (SYNC.retryAt && Date.now() < SYNC.retryAt) return;
     SYNC.pushing = true;
+    SYNC.retryAt = 0;
     setSyncStatus('syncing');
+    var rev = SYNC.rev;
+    var localSnap = clone(DB);
     try {
-      await pushRemote(DB);
-      SYNC.dirty = false;
+      var res = await fetchRemoteDoc();
+      var remote = res.doc;
+      SYNC.degraded = res.source !== 'cloud';
+
+      var merged;
+      if (SYNC.base === null) merged = mergeAddLocal(remote, DB);
+      else merged = mergeDoc(SYNC.base, DB, remote);
+
+      if (!sameVal(merged, remote)) await writeCloud(merged);
+
+      setBase(merged);
+      if (SYNC.rev === rev) {
+        DB = merged;
+        SYNC.dirty = false;
+      } else {
+        /* 推送过程中本机又改了：把新改动叠到合并结果上，再推一次 */
+        DB = mergeDoc(localSnap, DB, merged);
+        SYNC.dirty = true;
+        schedulePush(300);
+      }
+      persistDB();
+      recompute();
+      refreshLive();
       SYNC.lastAt = Date.now();
-      setSyncStatus('ok');
+      setSyncStatus(SYNC.degraded ? 'err' : 'ok');
       if (!silent) toast('已同步到云端');
     } catch (err) {
+      SYNC.lastErr = err.message;
+      SYNC.retryAt = Date.now() + 4000;
       setSyncStatus('err');
-      toast('同步失败：' + err.message);
+      if (!silent) toast('同步失败：' + err.message);
     } finally {
       SYNC.pushing = false;
-      if (SYNC.dirty && SYNC.token) schedulePush();
     }
   }
 
   async function pullNow(manual) {
-    if (SYNC.pulling) return;
+    if (SYNC.pulling || SYNC.pushing) return;
     SYNC.pulling = true;
+    var needPush = false;
     try {
-      var fresh = Boolean(SYNC.token) || Boolean(manual) ||
-        !SYNC.lastFreshAt || (Date.now() - SYNC.lastFreshAt > 300000);
-      var remote = await fetchRemoteDoc(fresh);
-      if (fresh) SYNC.lastFreshAt = Date.now();
-      if (SYNC.dirty) { SYNC.pulling = false; return; }
+      var res = await fetchRemoteDoc();
+      var remote = res.doc;
+      SYNC.degraded = res.source !== 'cloud';
+      var adopted = false;
 
-      var remoteAt = remote.updatedAt || 0;
-      var adopt = remoteAt > (DB.updatedAt || 0);
-
-      if (adopt) {
-        DB = remote;
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (err) {}
-        recompute();
-        renderAll();
-        if (manual) toast('已拉取最新数据');
-      } else if (manual) {
-        toast('已经是最新数据');
+      if (SYNC.base === null) {
+        if ((DB.updatedAt || 0) > (remote.updatedAt || 0) && !isPristine(DB)) {
+          /* 本机有比云端更新的改动（多半是旧版本没传上去的）：合并后推送 */
+          SYNC.dirty = true;
+          needPush = true;
+        } else {
+          DB = remote;
+          setBase(remote);
+          SYNC.dirty = false;
+          persistDB();
+          adopted = true;
+        }
+      } else if (SYNC.dirty || !sameVal(DB, SYNC.base)) {
+        if (!SYNC.dirty) SYNC.dirty = true;
+        needPush = true;
+      } else if (!sameVal(remote, SYNC.base)) {
+        if ((remote.updatedAt || 0) >= (SYNC.base.updatedAt || 0)) {
+          DB = remote;
+          setBase(remote);
+          persistDB();
+          adopted = true;
+        }
       }
+
+      if (adopted) {
+        recompute();
+        if (manual) renderAll(); else refreshLive();
+      }
+
       SYNC.lastAt = Date.now();
-      setSyncStatus('ok');
+      setSyncStatus(SYNC.degraded ? 'err' : 'ok');
+      if (manual) {
+        toast(adopted ? '已刷新到最新数据' : (SYNC.degraded ? '云端暂时连不上，显示的是备份数据' : '已经是最新数据'));
+      }
     } catch (err) {
-      if (manual) toast('拉取失败：' + err.message);
-      setSyncStatus(SYNC.token ? 'err' : 'local');
+      SYNC.lastErr = err.message;
+      if (manual) toast('刷新失败：' + err.message);
+      setSyncStatus('err');
     } finally {
       SYNC.pulling = false;
+      if (needPush) schedulePush(200);
     }
   }
 
@@ -5704,70 +5831,56 @@ SR.FORMULAS = [
     var txt = $('sync-text');
     if (!chip || !txt) return;
     chip.classList.remove('is-local', 'is-ok', 'is-syncing', 'is-err');
-    if (!SYNC.token) {
-      chip.classList.add('is-local');
-      txt.textContent = '本地';
-      chip.title = '数据只存在本机，其他人看不到。点这里连接云端';
-      return;
-    }
     if (SYNC.status === 'syncing') { chip.classList.add('is-syncing'); txt.textContent = '同步中'; }
-    else if (SYNC.status === 'err') { chip.classList.add('is-err'); txt.textContent = '同步失败'; }
-    else { chip.classList.add('is-ok'); txt.textContent = '已同步'; }
-    chip.title = SYNC.lastAt ? '上次同步 ' + new Date(SYNC.lastAt).toLocaleTimeString('zh-CN') : '数据同步';
+    else if (SYNC.status === 'err') { chip.classList.add('is-err'); txt.textContent = '离线'; }
+    else if (SYNC.status === 'ok') { chip.classList.add('is-ok'); txt.textContent = '已同步'; }
+    else { chip.classList.add('is-local'); txt.textContent = '连接中'; }
+    chip.title = SYNC.lastAt
+      ? '上次同步 ' + new Date(SYNC.lastAt).toLocaleTimeString('zh-CN') + ' · 所有人的改动自动同步'
+      : '数据实时同步';
   }
 
   function openSyncModal() {
-    var tokenInput = SYNC.token || '';
+    var ok = SYNC.status === 'ok';
+    var state = ok
+      ? '已连接云端：所有人的改动都会在几秒内同步到这里'
+      : SYNC.status === 'err'
+        ? '暂时连不上云端' + (SYNC.lastErr ? '（' + SYNC.lastErr + '）' : '') + '：改动先暂存本机，恢复后自动上传'
+        : '正在连接云端…';
     openModal({
       title: '数据同步',
       body:
         '<div class="sync-panel">' +
-        '<p class="sync-state ' + (SYNC.token ? 'is-ok' : 'is-local') + '">' +
-        (SYNC.token ? '已连接 GitHub，改动会自动同步给所有人' : '当前是本机模式：别人看不到你的改动') +
-        '</p>' +
-        '<p class="sync-note">预约和赛果存在 <strong>本仓库的 data 分支</strong>，打开页面会自动读取最新数据。' +
-        '要修改，需要在下面填一个 GitHub 令牌（只保存在你自己的浏览器里，不会写进网页）。</p>' +
-        '<label class="field">' +
-        '<span>管理员令牌（GitHub PAT）</span>' +
-        '<input class="input" id="sync-token" type="password" value="' + esc(tokenInput) + '" placeholder="ghp_… 或 github_pat_…" autocomplete="off">' +
-        '</label>' +
-        '<p class="sync-note">建议新建 fine-grained token：只勾选本仓库 <code>Contents: Read and write</code>。</p>' +
+        '<p class="sync-state ' + (ok ? 'is-ok' : 'is-local') + '">' + esc(state) + '</p>' +
+        '<p class="sync-note">预约和赛果保存在云端，<strong>所有人共用同一份</strong>：谁添加、修改、删除，几秒内所有人都会看到。不需要登录，也不需要令牌。</p>' +
+        '<p class="sync-note">页面打开时每 2 秒自动检查一次更新，同时在本机缓存一份（断网时仍可查看）。云端连不上时，页面会改用 GitHub 仓库 <code>data</code> 分支上的备份。</p>' +
         '<div class="sync-actions">' +
-        '<button class="modal-btn primary" type="button" id="sync-save">保存并同步</button>' +
-        '<button class="modal-btn" type="button" id="sync-clear">清除令牌</button>' +
-        '</div>' +
-        '<div class="sync-actions">' +
-        '<button class="modal-btn" type="button" id="sync-pull">立即拉取</button>' +
+        '<button class="modal-btn primary" type="button" id="sync-pull">立即刷新</button>' +
         '<button class="modal-btn" type="button" id="sync-push">立即上传</button>' +
+        '<button class="modal-btn" type="button" id="sync-reload">丢弃本机缓存并重新加载</button>' +
         '</div>' +
         '</div>',
       foot: '<button class="modal-btn" type="button" data-ok>关闭</button>'
     });
 
     $('modal-foot').querySelector('[data-ok]').addEventListener('click', closeModal);
-
-    $('sync-save').addEventListener('click', async function () {
-      var v = $('sync-token').value.trim();
-      if (!v) { toast('请填写令牌'); return; }
-      SYNC.token = v;
-      try { localStorage.setItem(SYNC.tokenKey, v); } catch (err) {}
-      SYNC.dirty = true;
-      closeModal();
-      await pushNow(false);
-      pullNow(false);
-    });
-
-    $('sync-clear').addEventListener('click', function () {
-      SYNC.token = '';
-      SYNC.dirty = false;
-      try { localStorage.removeItem(SYNC.tokenKey); } catch (err) {}
-      setSyncStatus('local');
-      toast('已清除令牌，回到本机模式');
-      closeModal();
-    });
-
     $('sync-pull').addEventListener('click', function () { pullNow(true); });
     $('sync-push').addEventListener('click', function () { pushNow(false); });
+    $('sync-reload').addEventListener('click', function () {
+      confirmDialog({
+        title: '丢弃本机缓存？',
+        body: '会清掉这个浏览器里存的本地数据，然后从云端重新加载。云端数据不受影响。',
+        ok: '重新加载', danger: true,
+        onOk: function () {
+          try {
+            localStorage.removeItem(STORE_KEY);
+            localStorage.removeItem(SYNC.baseKey);
+            localStorage.removeItem(SYNC.oldTokenKey);
+          } catch (err) {}
+          location.reload();
+        }
+      });
+    });
   }
 
   function recompute() {
@@ -6568,6 +6681,7 @@ SR.FORMULAS = [
       m.cat = cat;
       m.watchers = watchers;
       m.note = $('sch-note').value.trim();
+      m.updatedAt = Date.now();
       save();
       fillScheduleForm(null);
       renderScheduleList();
@@ -6588,7 +6702,8 @@ SR.FORMULAS = [
       watchers: watchers,
       note: $('sch-note').value.trim(),
       resultId: null,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      updatedAt: Date.now()
     });
 
     save();
@@ -7237,6 +7352,16 @@ SR.FORMULAS = [
       return;
     }
 
+    /* 别人可能刚刚结算了同一场预约：别重复录一份赛果 */
+    var linkedId = $('res-match').value || '';
+    if (linkedId) {
+      var linked = matchById(linkedId);
+      if (linked && linked.resultId) {
+        msg.textContent = '这场预约已经被其他人先结算了，不必重复录入。可点右上角「已同步」→ 立即刷新查看。';
+        return;
+      }
+    }
+
     var st = buildSettlement(inp, decided);
     if (!st.ok) { msg.textContent = st.error; return; }
     msg.textContent = '';
@@ -7568,20 +7693,58 @@ SR.FORMULAS = [
   })();
 
   DB = load();
+
+  /* 同步基线：本机数据上次和云端一致时的样子（另存一份，必须和 DB 分开） */
+  (function () {
+    var b = null;
+    try { b = JSON.parse(localStorage.getItem(SYNC.baseKey) || 'null'); } catch (err) { b = null; }
+    if (b && (!Array.isArray(b.players) || !Array.isArray(b.matches) || !Array.isArray(b.results))) b = null;
+    SYNC.base = b;
+    if (!SYNC.base) {
+      var hadStored = false;
+      try { hadStored = !!localStorage.getItem(STORE_KEY); } catch (err) {}
+      if (!hadStored || isPristine(DB)) {
+        setBase(DB);
+      }
+    }
+  })();
+
   recompute();
   route();
 
   /* ---------------- 同步启动 ---------------- */
+  function syncKick() {
+    if (document.visibilityState !== 'visible') return;
+    if (SYNC.pushing || SYNC.pulling) return;
+    if (SYNC.dirty) pushNow(true);
+    else pullNow(false);
+  }
+
   function syncInit() {
-    try { SYNC.token = localStorage.getItem(SYNC.tokenKey) || ''; } catch (err) { SYNC.token = ''; }
+    /* 旧版本把令牌存在本机，这里顺手清掉 */
+    try { localStorage.removeItem(SYNC.oldTokenKey); } catch (err) {}
     updateSyncUI();
     pullNow(false);
+
+    /* 页面可见时每 2 秒检查一次云端：有本机改动就上传，否则拉最新的 */
     window.setInterval(function () {
-      if (document.visibilityState === 'visible') pullNow(false);
-    }, 20000);
+      if (document.visibilityState !== 'visible') return;
+      if (SYNC.pushing || SYNC.pulling) return;
+      if (SYNC.dirty) pushNow(true);
+      else pullNow(false);
+    }, 2000);
+
+    /* 后台标签页也低频检查一次 */
+    window.setInterval(function () {
+      if (document.visibilityState === 'visible') return;
+      if (!SYNC.pushing && !SYNC.pulling && !SYNC.dirty) pullNow(false);
+    }, 15000);
+
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') pullNow(false);
+      if (document.visibilityState === 'visible') syncKick();
     });
+    window.addEventListener('focus', syncKick);
+    window.addEventListener('online', syncKick);
   }
 
   $('sync-chip').addEventListener('click', openSyncModal);
@@ -7592,7 +7755,16 @@ SR.FORMULAS = [
     getDB: function () { return DB; },
     recompute: recompute,
     renderAll: renderAll,
-    sync: { pull: function () { return pullNow(true); }, push: function () { return pushNow(false); } }
+    sync: {
+      pull: function () { return pullNow(true); },
+      push: function () { return pushNow(false); },
+      state: function () {
+        return {
+          status: SYNC.status, dirty: SYNC.dirty, degraded: SYNC.degraded,
+          hasBase: SYNC.base !== null, lastAt: SYNC.lastAt, lastErr: SYNC.lastErr
+        };
+      }
+    }
   };
 
   syncInit();

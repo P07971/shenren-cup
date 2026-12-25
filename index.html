@@ -4331,7 +4331,7 @@ body.has-players .side-en {
 
             <label class="check">
               <input id="res-legacy" type="checkbox">
-              <span>这场在系统建立前已经打完，只存档、<strong>不计入排名</strong>（赛季初积分已包含它）</span>
+              <span>这场在系统建立前已经打完：不改积分（赛季初积分已包含它），但<strong>计入战绩 / 连胜 / 已赛</strong></span>
             </label>
           </details>
 
@@ -5093,11 +5093,13 @@ SR.FORMULAS = [
     });
 
     var pairs = {};
-    var valid = 0;
+    var valid = 0;      // 计入积分的有效场次
+    var played = 0;     // 有效场次（含赛前存档，用于「已赛」）
     var dropped = [];
 
     /* 交手次数要按「真实打过的场次」算，历史存档场次也算一次交手；
-       但 applied === false 的场次不做 Elo 变动（已含在赛季初积分里）。 */
+       applied === false 的场次不动 Elo（赛季初积分已经算过），
+       但胜负战绩 / 连胜 / 已赛场数照常计入。 */
     (results || []).slice().sort(function (a, b) {
       return (a.at || 0) - (b.at || 0) || (a.seq || 0) - (b.seq || 0);
     }).forEach(function (r) {
@@ -5109,7 +5111,25 @@ SR.FORMULAS = [
       pairs[key] = (pairs[key] || 0) + 1;
       var nth = pairs[key];
 
-      if (r.applied === false) return;   // 只记交手次数，不动积分
+      if (r.applied === false) {
+        /* 赛前存档：不改积分，但记胜 / 负、连胜、已赛 */
+        played += 1;
+        w.streak = (w.streak || 0) + 1;
+        w.maxStreak = Math.max(w.maxStreak, w.streak);
+        l.streak = 0;
+        w.wins += 1;
+        l.losses += 1;
+        w.matches += 1;
+        l.matches += 1;
+        w.lastResultAt = r.at || 0;
+        if (r.cat && w.catWins[r.cat] !== undefined) w.catWins[r.cat] += 1;
+        if (r.cxDuel) {
+          w.cxDuel = round2(w.cxDuel + (r.cxDuel.win || 0));
+          l.cxDuel = round2(l.cxDuel + (r.cxDuel.lose || 0));
+        }
+        if (l.name === '诺一') w.lostToNuoyi += 1;
+        return;
+      }
 
       var res = settle({
         winner: { elo: w.elo, streak: w.streak },
@@ -5124,6 +5144,7 @@ SR.FORMULAS = [
 
       if (!res.ok) { dropped.push(r.id); return; }
       valid += 1;
+      played += 1;
 
       w.elo = res.rwNew;
       l.elo = res.rlNew;
@@ -5164,7 +5185,9 @@ SR.FORMULAS = [
     board.forEach(function (row, i) { row.rank = i + 1; });
 
     return {
-      board: board, byId: byId, settled: valid,
+      board: board, byId: byId,
+      settled: played,     // 已赛（含赛前存档）
+      ranked: valid,       // 计入积分的场次
       total: (results || []).length, recorded: (results || []).length, dropped: dropped
     };
   }
@@ -5385,7 +5408,7 @@ SR.FORMULAS = [
   var VIEW = 'home';
   var boardTab = 'rank'; // rank | record
 
-  /* 赛前那场已打完的比赛：只存档，不计入排名（赛季初积分已包含它） */
+  /* 赛前那场已打完的比赛：不改积分（赛季初积分已包含它），但胜负战绩 / 连胜 / 已赛照常计入 */
   function legacySpec() {
     var m0 = SR.SEED_MATCHES.filter(function (x) { return x.legacy; })[0];
     return m0 ? m0.legacy : null;
@@ -6022,7 +6045,7 @@ SR.FORMULAS = [
     $('season-chip').textContent = SR.SEASON.split(' ·')[0];
 
     var recorded = DB.results.length;
-    var rankedCount = b.settled;
+    var rankedCount = b.ranked;
 
     $('home-stats').innerHTML = [
       statCard('参赛选手', String(b.board.length), '人 · 赛季初积分已录入'),
@@ -7292,7 +7315,7 @@ SR.FORMULAS = [
     }
 
     btn.disabled = false;
-    btn.textContent = inp.legacy ? '存档（不计入排名）' : '结算并更新排名';
+    btn.textContent = inp.legacy ? '存档（不改积分，计入战绩）' : '结算并更新排名';
 
     var r = st.res;
     var wBefore = r.tierW;
@@ -7482,7 +7505,7 @@ SR.FORMULAS = [
     showResultDetail(result.id);
     resetResultForm();
     renderAll();
-    toast(inp.legacy ? '已存档（不计入排名）' : '已结算，排名已更新');
+    toast(inp.legacy ? '已存档（不改积分，计入战绩）' : '已结算，排名已更新');
   });
 
   /* ------------------------------------------------------------------ */
@@ -7516,7 +7539,7 @@ SR.FORMULAS = [
         '<div class="d-final-row"><span class="d-final-name">' + esc(nameOf(r.winnerId)) + '</span>' +
         '<span class="pv-tag win">胜</span><span class="d-final-elo">' + esc(r.legacyNote || '已计入赛季初积分') + '</span></div>' +
         '<div class="d-final-row"><span class="d-final-name">' + esc(nameOf(r.loserId)) + '</span>' +
-        '<span class="pv-tag lose">负</span><span class="d-final-elo">本场不计入排名</span></div>' +
+        '<span class="pv-tag lose">负</span><span class="d-final-elo">本场不改积分 · 计入战绩</span></div>' +
         '</div>'
       : '<div class="detail-final">' +
         detailFinal(nameOf(r.winnerId), '胜', pv.rwBefore, pv.rwNew, pv.dwTotal, pv.tierW, pv.tierW2) +
@@ -7526,7 +7549,7 @@ SR.FORMULAS = [
     openModal({
       title: isLegacy ? '赛前战绩明细' : '单场结算明细',
       body:
-        (isLegacy ? '<p class="detail-note detail-banner">这场在系统建立前已结束，赛果只做存档，<strong>不计入排名</strong>——你提供的赛季初积分里已经算过它。</p>' : '') +
+        (isLegacy ? '<p class="detail-note detail-banner">这场在系统建立前已结束：<strong>积分不再变动</strong>（你提供的赛季初积分已经算过它），但胜负战绩、连胜和已赛场数照常计入。</p>' : '') +
         '<div class="detail-head">' +
         '<span class="detail-win">' + esc(nameOf(r.winnerId)) + '</span>' +
         '<span class="detail-vs">胜</span>' +
@@ -7585,7 +7608,7 @@ SR.FORMULAS = [
     var list = DB.results.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     var legacyCount = list.filter(function (r) { return r.applied === false; }).length;
     $('history-count').textContent = '共 ' + list.length + ' 场记录' +
-      (legacyCount ? '（其中 ' + legacyCount + ' 场为赛前战绩，不计入排名）' : '') +
+      (legacyCount ? '（其中 ' + legacyCount + ' 场为赛前战绩：不改积分，计入战绩）' : '') +
       (list.length ? ' · 最近：' + new Date(list[0].at).toLocaleString('zh-CN') : '');
 
     var droppedBox = '';
@@ -7613,7 +7636,7 @@ SR.FORMULAS = [
         ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0') + '</span>' +
         '<span class="hcard-vote">票型 ' + r.vp + ':' + r.vn + ' · 评委 ' + r.j + ' 人' + (r.tieBroken ? ' · 破平' : '') + '</span>' +
         (r.cat ? '<span class="hcard-cat">' + catName(r.cat) + '</span>' : '') +
-        (isLegacy ? '<span class="hcard-cat is-legacy">赛前战绩 · 不计入排名</span>' : '') +
+        (isLegacy ? '<span class="hcard-cat is-legacy">赛前战绩 · 积分已含</span>' : '') +
         '</div>' +
         '<div class="hcard-body">' +
         '<span class="hcard-who win">' + esc(nameOf(r.winnerId)) + '<em>胜</em></span>' +

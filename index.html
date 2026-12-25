@@ -5260,19 +5260,20 @@ SR.FORMULAS = [
 
   /* ------------------------------------------------------------------
      云端同步：所有访客共用同一份数据，谁的改动几秒内别人就能看到
-     读：TextDB（公开文本键值库，按 key 直接存取）；连不上时退回 GitHub data 分支备份
-     写：TextDB update 接口（任何人都能写 —— 这就是「人人可编辑」）
+     读：kv.helio.me（公开 JSON 存储，GET /<id> 返回当前数据）；连不上时退回 GitHub data 分支备份
+     写：kv.helio.me 的 PUT /<id>（任何人都能写 —— 这就是「人人可编辑」）
      备份：见仓库 .github/workflows/backup-data.yml（可选，开启后每 5 分钟镜像到 data 分支）
      合并：每次写入前先读云端，按记录 id 做三方合并，避免互相覆盖
      ------------------------------------------------------------------ */
   var SYNC = {
-    key: 'shr1v1-a332441b8004b5a789',
-    readUrl: 'https://textdb.online/',
-    writeUrl: 'https://api.textdb.online/update/',
+    key: 'shenren-cup-s1-7d68962549e0',
+    readUrl: 'https://kv.helio.me/',
+    writeUrl: 'https://kv.helio.me/',
     backupRepo: 'P07971/shenren-cup',
     backupBranch: 'data',
     backupPath: 'data.json',
-    baseKey: 'shenren-hub:base',
+    baseKey: 'shenren-hub:base2',
+    oldBaseKey: 'shenren-hub:base',
     oldTokenKey: 'shenren-hub:token',
     base: null,          // 上次和云端一致的数据（三方合并的基线），必须和 DB 分开
     status: 'local',     // local=连接中 | syncing | ok | err
@@ -5614,35 +5615,48 @@ SR.FORMULAS = [
     };
   }
 
-  /* baseline 未知时的保守合并：云端的为准，只把本机独有的记录补进去 */
-  function mergeAddLocal(remote, local) {
+  /* baseline 未知时的保守合并：所有记录都保留，同一条记录以本机为准。
+     只在换了存储 / 第一次连接时用一次，用来把本机较新的数据并进云端，不丢记录。 */
+  function mergeUnion(local, remote) {
     var out = {
       v: 2,
-      createdAt: remote.createdAt || local.createdAt || Date.now(),
-      updatedAt: Math.max(remote.updatedAt || 0, local.updatedAt || 0),
+      createdAt: local.createdAt || remote.createdAt || Date.now(),
+      updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
       players: [],
       matches: [],
       results: []
     };
     ['players', 'matches', 'results'].forEach(function (k) {
-      var ids = {};
-      out[k] = (remote[k] || []).slice();
-      out[k].forEach(function (r) { if (r && r.id) ids[r.id] = 1; });
+      var seen = {};
+      var arr = [];
       (local[k] || []).forEach(function (r) {
-        if (!r || !r.id || ids[r.id]) return;
-        ids[r.id] = 1;
-        out[k].push(r);
+        if (r && r.id) {
+          if (seen[r.id]) return;
+          seen[r.id] = 1;
+        }
+        arr.push(r);
       });
+      (remote[k] || []).forEach(function (r) {
+        if (r && r.id) {
+          if (seen[r.id]) return;
+          seen[r.id] = 1;
+        }
+        arr.push(r);
+      });
+      out[k] = arr;
     });
     return out;
   }
 
-  function parseDoc(text) {
-    var doc = JSON.parse(text);
+  function checkDoc(doc) {
     if (!doc || !Array.isArray(doc.players) || !Array.isArray(doc.matches) || !Array.isArray(doc.results)) {
       throw new Error('云端数据格式不对');
     }
     return doc;
+  }
+
+  function parseDoc(text) {
+    return checkDoc(JSON.parse(text));
   }
 
   function cloudReadUrl() {
@@ -5660,7 +5674,9 @@ SR.FORMULAS = [
     try {
       var r = await fetch(cloudReadUrl(), { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return { doc: parseDoc(await r.text()), source: 'cloud' };
+      var j = await r.json();
+      /* kv.helio.me 返回 {id, version, created_at, updated_at, json}；json 字段才是数据本身 */
+      return { doc: checkDoc(j && j.json ? j.json : j), source: 'cloud' };
     } catch (err) { lastErr = err; }
     try {
       var b = await fetch(backupUrl(), { cache: 'no-store' });
@@ -5671,12 +5687,10 @@ SR.FORMULAS = [
   }
 
   async function writeCloud(doc) {
-    var body = 'key=' + encodeURIComponent(SYNC.key) +
-      '&value=' + encodeURIComponent(JSON.stringify(doc));
-    var r = await fetch(SYNC.writeUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body,
+    var r = await fetch(SYNC.writeUrl + encodeURIComponent(SYNC.key), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(doc),
       cache: 'no-store'
     });
     if (!r.ok) throw new Error('写入云端失败 HTTP ' + r.status);
@@ -5736,7 +5750,7 @@ SR.FORMULAS = [
       SYNC.degraded = res.source !== 'cloud';
 
       var merged;
-      if (SYNC.base === null) merged = mergeAddLocal(remote, DB);
+      if (SYNC.base === null) merged = mergeUnion(DB, remote);
       else merged = mergeDoc(SYNC.base, DB, remote);
 
       if (!sameVal(merged, remote)) await writeCloud(merged);
@@ -5853,7 +5867,7 @@ SR.FORMULAS = [
         '<div class="sync-panel">' +
         '<p class="sync-state ' + (ok ? 'is-ok' : 'is-local') + '">' + esc(state) + '</p>' +
         '<p class="sync-note">预约和赛果保存在云端，<strong>所有人共用同一份</strong>：谁添加、修改、删除，几秒内所有人都会看到。不需要登录，也不需要令牌。</p>' +
-        '<p class="sync-note">页面打开时每 2 秒自动检查一次更新，同时在本机缓存一份（断网时仍可查看）。云端连不上时，页面会改用 GitHub 仓库 <code>data</code> 分支上的备份。</p>' +
+        '<p class="sync-note">页面打开时每 2~3 秒自动检查一次更新，同时在本机缓存一份（断网时仍可查看）。云端连不上时，页面会改用 GitHub 仓库 <code>data</code> 分支上的备份。</p>' +
         '<div class="sync-actions">' +
         '<button class="modal-btn primary" type="button" id="sync-pull">立即刷新</button>' +
         '<button class="modal-btn" type="button" id="sync-push">立即上传</button>' +
@@ -5875,6 +5889,7 @@ SR.FORMULAS = [
           try {
             localStorage.removeItem(STORE_KEY);
             localStorage.removeItem(SYNC.baseKey);
+            localStorage.removeItem(SYNC.oldBaseKey);
             localStorage.removeItem(SYNC.oldTokenKey);
           } catch (err) {}
           location.reload();
@@ -7721,18 +7736,22 @@ SR.FORMULAS = [
   }
 
   function syncInit() {
-    /* 旧版本把令牌存在本机，这里顺手清掉 */
-    try { localStorage.removeItem(SYNC.oldTokenKey); } catch (err) {}
+    /* 旧版本存过的令牌 / 旧存储的合并基线：都是过去式，顺手清掉 */
+    try {
+      localStorage.removeItem(SYNC.oldTokenKey);
+      localStorage.removeItem(SYNC.oldBaseKey);
+    } catch (err) {}
     updateSyncUI();
     pullNow(false);
 
-    /* 页面可见时每 2 秒检查一次云端：有本机改动就上传，否则拉最新的 */
+    /* 页面可见时每 2.5 秒检查一次云端：有本机改动就上传，否则拉最新的
+       （kv.helio.me 限制每个 IP 10 秒 30 次请求，2.5 秒一次留足余量） */
     window.setInterval(function () {
       if (document.visibilityState !== 'visible') return;
       if (SYNC.pushing || SYNC.pulling) return;
       if (SYNC.dirty) pushNow(true);
       else pullNow(false);
-    }, 2000);
+    }, 2500);
 
     /* 后台标签页也低频检查一次 */
     window.setInterval(function () {

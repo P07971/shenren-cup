@@ -5273,6 +5273,7 @@ SR.FORMULAS = [
     backupBranch: 'data',
     backupPath: 'data.json',
     baseKey: 'shenren-hub:base2',
+    lastLocalKey: 'shenren-hub:last-local',
     oldBaseKey: 'shenren-hub:base',
     oldTokenKey: 'shenren-hub:token',
     base: null,          // 上次和云端一致的数据（三方合并的基线），必须和 DB 分开
@@ -5615,8 +5616,8 @@ SR.FORMULAS = [
     };
   }
 
-  /* baseline 未知时的保守合并：所有记录都保留，同一条记录以本机为准。
-     只在换了存储 / 第一次连接时用一次，用来把本机较新的数据并进云端，不丢记录。 */
+  /* baseline 未知时的保守合并：两边的记录都保留；同一条记录按记录时间取较新的
+     （时间相同就保留本机那条）。用于换存储 / 第一次连接，保证不丢数据。 */
   function mergeUnion(local, remote) {
     var out = {
       v: 2,
@@ -5627,12 +5628,15 @@ SR.FORMULAS = [
       results: []
     };
     ['players', 'matches', 'results'].forEach(function (k) {
+      var rmap = arrById(remote[k]);
       var seen = {};
       var arr = [];
       (local[k] || []).forEach(function (r) {
         if (r && r.id) {
           if (seen[r.id]) return;
           seen[r.id] = 1;
+          var rv = rmap[r.id];
+          if (rv && recStamp(rv) > recStamp(r)) { arr.push(rv); return; }
         }
         arr.push(r);
       });
@@ -5706,6 +5710,15 @@ SR.FORMULAS = [
   function setBase(doc) {
     SYNC.base = clone(doc);
     persistBase();
+  }
+
+  /* 用云端数据覆盖本机之前，先把本机这份留个底（同步面板里可以一键并回去） */
+  function keepLocalCopy(nextDoc) {
+    try {
+      if (DB && !isPristine(DB) && !sameVal(DB, nextDoc)) {
+        localStorage.setItem(SYNC.lastLocalKey, JSON.stringify(DB));
+      }
+    } catch (err) { /* 忽略 */ }
   }
 
   /* 后台同步到新数据时只刷新「列表」，不动正在编辑的表单 */
@@ -5792,22 +5805,26 @@ SR.FORMULAS = [
       var adopted = false;
 
       if (SYNC.base === null) {
-        if ((DB.updatedAt || 0) > (remote.updatedAt || 0) && !isPristine(DB)) {
-          /* 本机有比云端更新的改动（多半是旧版本没传上去的）：合并后推送 */
-          SYNC.dirty = true;
-          needPush = true;
-        } else {
+        if (isPristine(DB)) {
+          /* 刚打开的新浏览器（只有出厂数据）：直接用云端的 */
+          keepLocalCopy(remote);
           DB = remote;
           setBase(remote);
           SYNC.dirty = false;
           persistDB();
           adopted = true;
+        } else {
+          /* 本机存着旧版本的数据（可能是别的设备/浏览器录的、还没传上来）：
+             绝不直接覆盖，先和云端合并（两边记录都保留）再传上去 */
+          SYNC.dirty = true;
+          needPush = true;
         }
       } else if (SYNC.dirty || !sameVal(DB, SYNC.base)) {
         if (!SYNC.dirty) SYNC.dirty = true;
         needPush = true;
       } else if (!sameVal(remote, SYNC.base)) {
         if ((remote.updatedAt || 0) >= (SYNC.base.updatedAt || 0)) {
+          keepLocalCopy(remote);
           DB = remote;
           setBase(remote);
           persistDB();
@@ -5871,6 +5888,7 @@ SR.FORMULAS = [
         '<div class="sync-actions">' +
         '<button class="modal-btn primary" type="button" id="sync-pull">立即刷新</button>' +
         '<button class="modal-btn" type="button" id="sync-push">立即上传</button>' +
+        '<button class="modal-btn" type="button" id="sync-restore">把上次的本机数据并回云端</button>' +
         '<button class="modal-btn" type="button" id="sync-reload">丢弃本机缓存并重新加载</button>' +
         '</div>' +
         '</div>',
@@ -5880,10 +5898,27 @@ SR.FORMULAS = [
     $('modal-foot').querySelector('[data-ok]').addEventListener('click', closeModal);
     $('sync-pull').addEventListener('click', function () { pullNow(true); });
     $('sync-push').addEventListener('click', function () { pushNow(false); });
+    $('sync-restore').addEventListener('click', function () {
+      var raw = null;
+      try { raw = localStorage.getItem(SYNC.lastLocalKey); } catch (err) {}
+      var saved = null;
+      try { saved = raw ? JSON.parse(raw) : null; } catch (err) { saved = null; }
+      if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.matches)) {
+        toast('没有找到上次的本机数据');
+        return;
+      }
+      /* 两边记录都保留（按记录时间取较新），然后把合并结果传上去 */
+      DB = mergeUnion(saved, DB);
+      save();
+      recompute();
+      renderAll();
+      closeModal();
+      toast('已把上次的本机数据并回云端');
+    });
     $('sync-reload').addEventListener('click', function () {
       confirmDialog({
         title: '丢弃本机缓存？',
-        body: '会清掉这个浏览器里存的本地数据，然后从云端重新加载。云端数据不受影响。',
+        body: '会清掉这个浏览器里存的本地数据，然后从云端重新加载。云端数据不受影响；覆盖前的那份本机数据会留在「上次的本机数据」里，随时可以用旁边的按钮并回去。',
         ok: '重新加载', danger: true,
         onOk: function () {
           try {
@@ -7425,7 +7460,7 @@ SR.FORMULAS = [
 
     if (result.matchId) {
       var m = matchById(result.matchId);
-      if (m) { m.resultId = result.id; m.topic = m.topic || ''; }
+      if (m) { m.resultId = result.id; m.topic = m.topic || ''; m.updatedAt = now; }
     }
 
     save();
@@ -7537,7 +7572,9 @@ SR.FORMULAS = [
       ok: '撤销', danger: true,
       onOk: function () {
         DB.results = DB.results.filter(function (r) { return r.id !== id; });
-        DB.matches.forEach(function (m) { if (m.resultId === id) m.resultId = null; });
+        DB.matches.forEach(function (m) {
+          if (m.resultId === id) { m.resultId = null; m.updatedAt = Date.now(); }
+        });
         save(); recompute(); renderAll();
         toast('已撤销并重算排名');
       }
